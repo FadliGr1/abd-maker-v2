@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KMZ Metadata Extractor</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #1e1e2e;
+            --container-color: #27293d;
+            --text-color: #f1f1f1;
+            --primary-color: #00bfff;
+            --input-bg: #3b3e5b;
+            --border-color: #4a4d70;
+            --log-bg: #111;
+            --success-color: #00ff7f;
+            --error-color: #ff4d4d;
+            --warn-color: #ffd700;
+        }
+
+        /* === LAYOUT FULL-SCREEN BARU === */
+        html,
+        body {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            /* Mencegah scroll di body */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* === HEADER BARU (DENGAN LINK) === */
+        .app-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 2px solid var(--border-color);
+            background-color: var(--bg-color);
+            /* Latar header sama dengan body */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .app-header h1 {
+            margin: 0;
+            color: var(--primary-color);
+            font-size: 1.5rem;
+        }
+
+        .header-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background-color 0.2s ease;
+        }
+
+        .header-link:hover {
+            background-color: var(--container-color);
+        }
+
+        /* ================================ */
+
+        /* Kontainer 2 Kolom */
+        .main-content-wrapper {
+            display: grid;
+            /* 1fr 1fr = 50% 50% */
+            grid-template-columns: 1fr 1fr;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* Styling Kolom Kiri & Kanan */
+        .content-column {
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .content-column.left {
+            overflow-y: auto;
+            /* Kolom kiri bisa scroll jika formnya panjang */
+        }
+
+        .content-column.right {
+            background-color: var(--container-color);
+            border-left: 2px solid var(--border-color);
+            overflow: hidden;
+            /* Kontainer log tidak scroll */
+        }
+
+        /* Responsif: Jadi 1 kolom di layar kecil */
+        @media (max-width: 1000px) {
+            .main-content-wrapper {
+                grid-template-columns: 1fr;
+            }
+
+            .content-column.right {
+                /* Sembunyikan log di layar kecil, atau atur tinggi minimum */
+                min-height: 300px;
+                border-left: none;
+                border-top: 2px solid var(--border-color);
+            }
+        }
+
+        /* Judul di kolom kiri */
+        .content-column.left h1 {
+            text-align: left;
+            color: var(--primary-color);
+            margin-top: 0;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        .content-column.left p {
+            text-align: left;
+            font-size: 1.1rem;
+            color: #c0c0d0;
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-group input[type="file"] {
+            width: 100%;
+            padding: 0.8rem;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+
+        .button {
+            padding: 0.9rem 1.5rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 1.5rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.85;
+        }
+
+        .btn-secondary {
+            background-color: var(--success-color);
+            color: var(--bg-color);
+        }
+
+        .btn-secondary:hover {
+            opacity: 0.85;
+        }
+
+        .button:disabled {
+            background-color: var(--border-color);
+            color: #777;
+            cursor: not-allowed;
+        }
+
+        h2 {
+            color: var(--primary-color);
+            opacity: 0.8;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-top: 0;
+            flex-shrink: 0;
+            /* Mencegah <h2> mengecil */
+        }
+
+        /* Area Log di Kolom Kanan */
+        #log {
+            background-color: var(--log-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1rem;
+            flex: 1;
+            /* Mengisi sisa ruang di kolom kanan */
+            overflow-y: auto;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+        }
+
+        .log-success {
+            color: var(--success-color);
+        }
+
+        .log-error {
+            color: var(--error-color);
+        }
+
+        .log-info {
+            color: #f1f1f1;
+        }
+
+        .log-warn {
+            color: var(--warn-color);
+        }
+
+        .log-header {
+            color: var(--primary-color);
+            font-weight: bold;
+            margin-top: 10px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        /* === WATERMARK BARU === */
+        .watermark {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 12px;
+            color: var(--text-color);
+            opacity: 0.3;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <header class="app-header">
+            <h1>🗺️ KMZ Metadata Extractor</h1>
+            <a href="index.html" class="header-link">← Kembali ke Prosesor</a>
+        </header>
+
+        <main class="main-content-wrapper">
+
+            <div class="content-column left">
+                <h1>Ekstrak Metadata ke CSV</h1>
+                <p>Unggah file KMZ yang sudah diproses (dari *tool* utama) untuk mengekstrak semua metadata ke dalam
+                    file CSV.</p>
+
+                <h2>Proses Ekstraksi</h2>
+                <div class="form-group">
+                    <label for="kmzFile">1. Pilih File KMZ</label>
+                    <input type="file" id="kmzFile" accept=".kmz">
+                </div>
+                <button id="extractBtn" class="button btn-primary" disabled>2. Ekstrak ke CSV</button>
+                <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3. Download
+                    File .zip</a>
+            </div>
+
+            <div class="content-column right">
+                <h2>Log Proses</h2>
+                <div id="log"></div>
+            </div>
+
+        </main>
+
+    </div>
+
+    <div class="watermark">by FadliGr</div>
+    <script>
+        // === ELEMEN UI ===
+        const fileInput = document.getElementById('kmzFile');
+        const extractBtn = document.getElementById('extractBtn');
+        const downloadLink = document.getElementById('downloadLink');
+        const logEl = document.getElementById('log');
+
+        let originalKmzFile = null;
+
+        // Aktifkan tombol proses jika file sudah dipilih
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                originalKmzFile = e.target.files[0];
+                extractBtn.disabled = false;
+                downloadLink.style.display = 'none';
+                logEl.innerHTML = ''; // Bersihkan log
+                log('info', `File dipilih: ${originalKmzFile.name}`);
+            } else {
+                extractBtn.disabled = true;
+            }
+        });
+
+        // Klik tombol proses
+        extractBtn.addEventListener('click', extractMetadata);
+
+        // === FUNGSI LOGGING ===
+        function log(type, message) {
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight; // Auto-scroll
+        }
+
+        function logHeader(message) {
+            log('header', message);
+        }
+
+        // === FUNGSI HELPER ===
+
+        // Fungsi untuk mencari folder di dalam KML
+        function findFolder(rootEl, folderName) {
+            const folders = rootEl.getElementsByTagName("Folder");
+            return Array.from(folders).find(f => f.querySelector(`:scope > name`)?.textContent.trim() === folderName);
+        }
+
+        /**
+         * Mengubah data dari satu folder KML menjadi string CSV.
+         */
+        function generateCSV(folderEl, folderName) {
+            const placemarks = folderEl.querySelectorAll(":scope > Placemark");
+            if (placemarks.length === 0) {
+                log('info', `Tidak ada placemark ditemukan di folder ${folderName}.`);
+                return null;
+            }
+
+            let headers = [];
+            const rows = [];
+
+            // Ambil headers dari placemark pertama
+            const firstPlacemark = placemarks[0];
+            const simpleDataTags = firstPlacemark.querySelectorAll(":scope > ExtendedData > SchemaData > SimpleData");
+
+            if (simpleDataTags.length === 0) {
+                log('error', `Placemark di ${folderName} tidak memiliki metadata <SimpleData>. Pastikan ini file yang sudah diproses.`);
+                return null;
+            }
+
+            simpleDataTags.forEach(tag => {
+                headers.push(tag.getAttribute('name'));
+            });
+            rows.push(headers.join(',')); // Baris pertama adalah header
+
+            // Ulangi setiap placemark untuk mendapatkan datanya
+            placemarks.forEach(pm => {
+                const row = [];
+                const dataTags = pm.querySelectorAll(":scope > ExtendedData > SchemaData > SimpleData");
+
+                // Buat objek sementara untuk mencocokkan header (agar urutan tidak masalah)
+                const dataMap = new Map();
+                dataTags.forEach(tag => {
+                    dataMap.set(tag.getAttribute('name'), tag.textContent.trim());
+                });
+
+                // Susun baris berdasarkan urutan header
+                headers.forEach(header => {
+                    let value = dataMap.get(header) || ""; // Ambil nilai, atau string kosong jika tidak ada
+
+                    // CSV escape: jika ada koma, apit dengan tanda kutip
+                    if (value.includes(',')) {
+                        value = `"${value}"`;
+                    }
+                    row.push(value);
+                });
+
+                rows.push(row.join(','));
+            });
+
+            return rows.join('\n'); // Gabungkan semua baris dengan newline
+        }
+
+        // === FUNGSI UTAMA PROSES ===
+        async function extractMetadata() {
+            logHeader("Memulai Ekstraksi...");
+            extractBtn.disabled = true;
+            downloadLink.style.display = 'none';
+
+            // Daftar folder yang ingin kita ekstrak
+            const FOLDERS_TO_EXTRACT = ['HOME', 'FDT', 'FAT', 'HOOK', 'POLE'];
+
+            // Inisialisasi ZIP baru untuk output
+            const outputZip = new JSZip();
+
+            try {
+                // 1. Buka file KMZ (zip)
+                log('info', "Membuka file KMZ...");
+                const jszip = new JSZip();
+                const zip = await jszip.loadAsync(originalKmzFile);
+
+                // 2. Cari file KML utama (doc.kml)
+                let kmlFileEntry = zip.file("doc.kml");
+                if (!kmlFileEntry) {
+                    const kmlFiles = zip.file(/.kml$/i);
+                    if (kmlFiles.length === 0) throw new Error("Tidak ada file .kml ditemukan di dalam KMZ.");
+                    kmlFileEntry = kmlFiles[0];
+                }
+                log('success', `File KML ditemukan: ${kmlFileEntry.name}`);
+
+                // 3. Baca KML sebagai teks dan parse sebagai XML
+                const kmlString = await kmlFileEntry.async("string");
+                const parser = new DOMParser();
+                const kmlDoc = parser.parseFromString(kmlString, "application/xml");
+                if (kmlDoc.getElementsByTagName("parsererror").length > 0) throw new Error("Gagal mem-parsing file KML.");
+
+                const documentEl = kmlDoc.querySelector("Document");
+                if (!documentEl) throw new Error("Struktur KML tidak valid. Tag <Document> tidak ditemukan.");
+
+                // 4. Cari folder <DISTRIBUSI>
+                const distribusiFolder = findFolder(documentEl, "DISTRIBUSI");
+                if (!distribusiFolder) throw new Error("Folder <DISTRIBUSI> tidak ditemukan.");
+                log('success', "Folder <DISTRIBUSI> ditemukan.");
+
+                // 5. Ulangi setiap folder yang ingin diekstrak
+                for (const folderName of FOLDERS_TO_EXTRACT) {
+                    logHeader(`Memproses folder ${folderName}...`);
+
+                    const folderEl = findFolder(distribusiFolder, folderName);
+                    if (!folderEl) {
+                        log('warn', `Folder ${folderName} tidak ditemukan di dalam KML.`);
+                        continue; // Lanjut ke folder berikutnya
+                    }
+
+                    // Buat CSV dari folder
+                    const csvContent = generateCSV(folderEl, folderName);
+
+                    if (csvContent) {
+                        // Tambahkan file CSV ke dalam output zip
+                        outputZip.file(`${folderName}.csv`, csvContent);
+                        log('success', `Data ${folderName} berhasil diekstrak ke ${folderName}.csv`);
+                    }
+                }
+
+                // 6. Hasilkan file .zip
+                log('info', "Membuat file metadata.zip...");
+                const zipContent = await outputZip.generateAsync({ type: "blob" });
+
+                // 7. Buat link download
+                const url = URL.createObjectURL(zipContent);
+                downloadLink.href = url;
+                downloadLink.download = `metadata.zip`; // Nama file zip
+                downloadLink.style.display = 'block';
+
+                logHeader("PROSES SELESAI");
+                log('success', "File metadata.zip siap untuk diunduh.");
+
+            } catch (error) {
+                log('error', `Terjadi kesalahan: ${error.message}`);
+                console.error(error);
+            } finally {
+                extractBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KMZ Metadata Processor (All-in-One)</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #1e1e2e;
+            --container-color: #27293d;
+            --text-color: #f1f1f1;
+            --primary-color: #00bfff;
+            --input-bg: #3b3e5b;
+            --border-color: #4a4d70;
+            --log-bg: #111;
+            --success-color: #00ff7f;
+            --error-color: #ff4d4d;
+            --warn-color: #ffd700;
+        }
+
+        /* === LAYOUT FULL-SCREEN === */
+        html,
+        body {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* === HEADER BARU (DENGAN LINK) === */
+        .app-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 2px solid var(--border-color);
+            background-color: var(--container-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            /* Mencegah header mengecil */
+        }
+
+        .app-header h1 {
+            margin: 0;
+            color: var(--primary-color);
+            font-size: 1.5rem;
+        }
+
+        .header-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background-color 0.2s ease;
+        }
+
+        .header-link:hover {
+            background-color: var(--input-bg);
+        }
+
+        /* ================================ */
+
+
+        /* Konten Utama (Area Form) */
+        .main-content {
+            padding: 2rem;
+            overflow-y: auto;
+            /* HANYA area ini yang bisa scroll jika perlu */
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 2rem;
+            background-color: var(--bg-color);
+        }
+
+        @media (max-width: 1000px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Kontainer Log (Area Bawah) */
+        .log-container {
+            flex: 1;
+            /* Mengambil sisa ruang */
+            padding: 0 2rem 2rem 2rem;
+            display: flex;
+            flex-direction: column;
+            min-height: 200px;
+            /* Tinggi minimal log */
+        }
+
+        #log {
+            height: 100%;
+            background-color: var(--log-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1rem;
+            overflow-y: auto;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        /* --- Styling Form (Tetap Rapi) --- */
+        h2 {
+            color: var(--primary-color);
+            opacity: 0.8;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-top: 0;
+        }
+
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="password"],
+        .form-group input[type="file"],
+        .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            box-sizing: border-box;
+        }
+
+        .form-group input[type="file"] {
+            padding: 0.5rem;
+            cursor: pointer;
+        }
+
+        .form-group input::placeholder {
+            color: #9a9ca9;
+        }
+
+        .form-group small {
+            font-size: 0.8rem;
+            color: #b0b0c0;
+            margin-top: 4px;
+        }
+
+        .api-key-input {
+            border: 1px solid var(--warn-color) !important;
+        }
+
+        .button {
+            padding: 0.9rem 1.5rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.85;
+        }
+
+        .btn-secondary {
+            background-color: var(--success-color);
+            color: var(--bg-color);
+        }
+
+        .btn-secondary:hover {
+            opacity: 0.85;
+        }
+
+        .button:disabled {
+            background-color: var(--border-color);
+            color: #777;
+            cursor: not-allowed;
+        }
+
+        /* Styling Log */
+        .log-entry {
+            margin-bottom: 5px;
+        }
+
+        .log-success {
+            color: var(--success-color);
+        }
+
+        .log-error {
+            color: var(--error-color);
+        }
+
+        .log-info {
+            color: #f1f1f1;
+        }
+
+        .log-warn {
+            color: var(--warn-color);
+        }
+
+        .log-header {
+            color: var(--primary-color);
+            font-weight: bold;
+            margin-top: 10px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        /* === WATERMARK BARU === */
+        .watermark {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 12px;
+            color: var(--text-color);
+            opacity: 0.3;
+            pointer-events: none;
+            /* Biar tidak bisa diklik */
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <header class="app-header">
+            <h1>🗺️ KMZ Metadata Processor</h1>
+            <a href="tocsv.html" class="header-link" target="_blank">Ekstrak ke CSV &rarr;</a>
+        </header>
+
+        <main class="main-content">
+
+            <div class="column">
+                <h2>Pengaturan API Nama Jalan</h2>
+
+                <div class="form-group">
+                    <label for="geocoderProvider">Pilih Penyedia Nama Jalan</label>
+                    <select id="geocoderProvider">
+                        <option value="none" selected>Tanpa Nama Jalan (Proses Cepat)</option>
+                        <option value="nominatim">Nominatim (Gratis, Lambat)</option>
+                        <option value="gmaps">Google Maps (Perlu API Key)</option>
+                        <option value="mapbox">Mapbox v6 (Perlu Access Token)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="gmaps-key-group" style="display: none;">
+                    <label for="gmapsApiKey" style="color: var(--warn-color);">Google Maps API Key</label>
+                    <input type="password" id="gmapsApiKey" class="api-key-input"
+                        placeholder="Tempel API Key Google di sini">
+                </div>
+
+                <div class="form-group" id="mapbox-key-group" style="display: none;">
+                    <label for="mapboxToken" style="color: var(--warn-color);">Mapbox Access Token</label>
+                    <input type="password" id="mapboxToken" class="api-key-input"
+                        placeholder="Tempel Access Token Mapbox (pk.ey...)">
+                </div>
+
+                <h2>Data Input Aset (POLE)</h2>
+                <div class="form-group">
+                    <label for="poleProvider">Pole_Provider__New_</label>
+                    <input type="text" id="poleProvider" value="LN">
+                </div>
+                <div class="form-group">
+                    <label for="poleType">Pole_Type</label>
+                    <input type="text" id="poleType" value="7/250">
+                </div>
+            </div>
+
+            <div class="column">
+                <h2>Data Input HOME</h2>
+                <div class="form-group">
+                    <label for="clusterName">CLUSTER_NAME</label>
+                    <input type="text" id="clusterName" value="BANTAN">
+                </div>
+                <div class="form-group">
+                    <label for="district">DISTRICT</label>
+                    <input type="text" id="district" value="MEDAN TEMBUNG">
+                </div>
+                <div class="form-group">
+                    <label for="subDistrict">SUB_DISTRICT</label>
+                    <input type="text" id="subDistrict" value="BANTAN">
+                </div>
+                <div class="form-group">
+                    <label for="categoryBizPass">Category_BizPass</label>
+                    <select id="categoryBizPass">
+                        <option value="RESIDENCE">RESIDENCE</option>
+                        <option value="SOHO">SOHO</option>
+                        <option value="BUSINESS">BUSINESS</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="postCode">POST_CODE</label>
+                    <input type="text" id="postCode" value="20224">
+                </div>
+                <div class="form-group">
+                    <label for="ovUg">OV_UG</label>
+                    <select id="ovUg">
+                        <option value="O">O (Overhead)</option>
+                        <option value="U">U (Underground)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="idArea">ID_Area</label>
+                    <input type="text" id="idArea" value="12MDN02448AS-01">
+                </div>
+                <div class="form-group">
+                    <label for="houseComment">HOUSE_COMMENT_</label>
+                    <input type="text" id="houseComment" value="NEED SURVEY">
+                    <small>(Hanya diisi untuk HOME yg memiliki Clamp_Hook_ID)</small>
+                </div>
+            </div>
+
+            <div class="column">
+                <h2>Proses File</h2>
+                <div class="form-group">
+                    <label for="kmzFile">1. Pilih File KMZ</label>
+                    <input type="file" id="kmzFile" accept=".kmz">
+                </div>
+                <button id="processBtn" class="button btn-primary" disabled>2. Proses File KMZ</button>
+                <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3. Download
+                    File KMZ Baru</a>
+            </div>
+        </main>
+
+        <footer class="log-container">
+            <h2>Log Proses</h2>
+            <div id="log"></div>
+        </footer>
+
+    </div>
+
+    <div class="watermark">by FadliGr</div>
+    <script>
+        // === ELEMEN UI ===
+        const fileInput = document.getElementById('kmzFile');
+        const processBtn = document.getElementById('processBtn');
+        const downloadLink = document.getElementById('downloadLink');
+        const logEl = document.getElementById('log');
+
+        const geocoderProvider = document.getElementById('geocoderProvider');
+        const gmapsKeyGroup = document.getElementById('gmaps-key-group');
+        const mapboxKeyGroup = document.getElementById('mapbox-key-group');
+        const gmapsApiKeyInput = document.getElementById('gmapsApiKey');
+        const mapboxTokenInput = document.getElementById('mapboxToken');
+
+        // === DATA FORM (INPUTS) ===
+        const manualInputs = {
+            clusterName: document.getElementById('clusterName'),
+            district: document.getElementById('district'),
+            subDistrict: document.getElementById('subDistrict'),
+            categoryBizPass: document.getElementById('categoryBizPass'),
+            postCode: document.getElementById('postCode'),
+            ovUg: document.getElementById('ovUg'),
+            idArea: document.getElementById('idArea'),
+            houseComment: document.getElementById('houseComment'),
+            poleProvider: document.getElementById('poleProvider'),
+            poleType: document.getElementById('poleType')
+        };
+
+        let originalKmzFile = null;
+
+        // === EVENT HANDLERS ===
+
+        geocoderProvider.addEventListener('change', (e) => {
+            const provider = e.target.value;
+            gmapsKeyGroup.style.display = 'none';
+            mapboxKeyGroup.style.display = 'none';
+
+            if (provider === 'gmaps') {
+                gmapsKeyGroup.style.display = 'block';
+            } else if (provider === 'mapbox') {
+                mapboxKeyGroup.style.display = 'block';
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                originalKmzFile = e.target.files[0];
+                processBtn.disabled = false;
+                downloadLink.style.display = 'none';
+                logEl.innerHTML = ''; // Bersihkan log
+                log('info', `File dipilih: ${originalKmzFile.name}`);
+            } else {
+                processBtn.disabled = true;
+            }
+        });
+
+        processBtn.addEventListener('click', processKMZ);
+
+        // === FUNGSI LOGGING ===
+        function log(type, message) {
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function logHeader(message) {
+            log('header', message);
+        }
+
+        // === FUNGSI HELPER (NAMA JALAN) ===
+
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function getNominatimStreetName(lat, lon) {
+            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1`;
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+                const road = data.address?.road || data.address?.hamlet || data.address?.residential;
+                return road || null;
+            } catch (error) {
+                log('error', `Gagal mengambil nama jalan (Nominatim): ${error.message}`);
+                return null;
+            }
+        }
+
+        async function getGmapsStreetName(lat, lon, apiKey) {
+            const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lon}&key=${apiKey}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.status === "OK" && data.results.length > 0) {
+                    const components = data.results[0].address_components;
+                    let road = components.find(c => c.types.includes("route"));
+                    if (road) return road.long_name;
+                    road = components.find(c => c.types.includes("neighborhood"));
+                    if (road) return road.long_name;
+                    road = components.find(c => c.types.includes("sublocality_level_3") || c.types.includes("sublocality"));
+                    if (road) return road.long_name;
+                    return null;
+                } else {
+                    log('error', `Google API Error: ${data.status} - ${data.error_message || ''}`);
+                    return null;
+                }
+            } catch (error) {
+                log('error', `Gagal fetch ke Google API: ${error.message}`);
+                return null;
+            }
+        }
+
+        async function getMapboxV6StreetName(lat, lon, token) {
+            const url = `https://api.mapbox.com/search/geocode/v6/reverse?longitude=${lon}&latitude=${lat}&types=street&limit=1&access_token=${token}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.features && data.features.length > 0) {
+                    return data.features[0].properties.name || null;
+                } else if (data.message) {
+                    log('error', `Mapbox API Error: ${data.message}`);
+                    return null;
+                } else {
+                    return null;
+                }
+            } catch (error) {
+                log('error', `Gagal fetch ke Mapbox API: ${error.message}`);
+                return null;
+            }
+        }
+
+        function parseRoadName(fullName) {
+            if (!fullName) {
+                return { prefix: "JL.", name: "-" };
+            }
+            const upperName = fullName.toUpperCase();
+            const prefixes = {
+                "JALAN ": "JL.", "JLN. ": "JL.", "JLN ": "JL.",
+                "GANG ": "GG.", "GG. ": "GG.", "GG ": "GG.",
+                "LORONG ": "LRG.", "LRG. ": "LRG.", "LRG ": "LRG."
+            };
+            for (const key in prefixes) {
+                if (upperName.startsWith(key)) {
+                    return {
+                        prefix: prefixes[key],
+                        name: upperName.replace(key, "").trim()
+                    };
+                }
+            }
+            return { prefix: "JL.", name: upperName };
+        }
+
+        // === DEFINISI SEMUA SCHEMA & STYLE KML ===
+        // ... (XML disingkat agar tidak terlalu panjang, tapi kodenya lengkap) ...
+        const POLE_SCHEMA_XML = `<Schema name="POLE" id="S_POLE_SSSSS"><SimpleField type="string" name="Pole_ID__New_"><displayName><b>Pole ID (New)</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Lat__NEW"><displayName><b>Coordinate (Lat) NEW</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Long__NEW"><displayName><b>Coordinate (Long) NEW</b></displayName></SimpleField><SimpleField type="string" name="Pole_Provider__New_"><displayName><b>Pole Provider (New)</b></displayName></SimpleField><SimpleField type="string" name="Pole_Type"><displayName><b>Pole Type</b></displayName></SimpleField></Schema>`;
+        const POLE_STYLE_XML = `<StyleMap id="pointStyleMap0"><Pair><key>normal</key><styleUrl>#normPointStyle_POLE</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#hlightPointStyle_POLE</styleUrl></Pair></StyleMap><Style id="hlightPointStyle_POLE"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/0</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[POLE/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[POLE/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[POLE/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[POLE/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[POLE/Pole_Type]</td></tr></table>]]></text></BalloonStyle></Style><Style id="normPointStyle_POLE"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/1</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[POLE/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[POLE/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[POLE/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[POLE/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[POLE/Pole_Type]</td></tr></table>]]></text></BalloonStyle></Style>`;
+        const FDT_SCHEMA_XML = `<Schema name="FDT" id="S_FDT_SSSSSS"><SimpleField type="string" name="Pole_ID__New_"><displayName><b>Pole ID (New)</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Lat__NEW"><displayName><b>Coordinate (Lat) NEW</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Long__NEW"><displayName><b>Coordinate (Long) NEW</b></displayName></SimpleField><SimpleField type="string" name="Pole_Provider__New_"><displayName><b>Pole Provider (New)</b></displayName></SimpleField><SimpleField type="string" name="Pole_Type"><displayName><b>Pole Type</b></displayName></SimpleField><SimpleField type="string" name="FAT_ID_NETWORK_ID"><displayName><b>FAT ID/NETWORK ID</b></displayName></SimpleField></Schema>`;
+        const FDT_STYLE_XML = `<StyleMap id="pointStyleMap1"><Pair><key>normal</key><styleUrl>#normPointStyle_FDT</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#hlightPointStyle_FDT</styleUrl></Pair></StyleMap><Style id="hlightPointStyle_FDT"><IconStyle><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle_highlight.png</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[FDT/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[FDT/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[FDT/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[FDT/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[FDT/Pole_Type]</td></tr><tr><td><b>FAT ID/NETWORK ID</b></td><td>$[FDT/FAT_ID_NETWORK_ID]</td></tr></table>]]></text></BalloonStyle></Style><Style id="normPointStyle_FDT"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/1</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[FDT/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[FDT/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[FDT/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[FDT/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[FDT/Pole_Type]</td></tr><tr><td><b>FAT ID/NETWORK ID</b></td><td>$[FDT/FAT_ID_NETWORK_ID]</td></tr></table>]]></text></BalloonStyle></Style>`;
+        const FAT_SCHEMA_XML = `<Schema name="FAT" id="S_FAT_SSSSSS"><SimpleField type="string" name="Pole_ID__New_"><displayName><b>Pole ID (New)</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Lat__NEW"><displayName><b>Coordinate (Lat) NEW</b></displayName></SimpleField><SimpleField type="string" name="Coordinate__Long__NEW"><displayName><b>Coordinate (Long) NEW</b></displayName></SimpleField><SimpleField type="string" name="Pole_Provider__New_"><displayName><b>Pole Provider (New)</b></displayName></SimpleField><SimpleField type="string" name="Pole_Type"><displayName><b>Pole Type</b></displayName></SimpleField><SimpleField type="string" name="FAT_ID_NETWORK_ID"><displayName><b>FAT ID/NETWORK ID</b></displayName></SimpleField></Schema>`;
+        const FAT_STYLE_XML = `<StyleMap id="pointStyleMap3"><Pair><key>normal</key><styleUrl>#normPointStyle_FAT</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#hlightPointStyle_FAT</styleUrl></Pair></StyleMap><Style id="hlightPointStyle_FAT"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/0</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[FAT/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[FAT/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[FAT/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[FAT/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[FAT/Pole_Type]</td></tr><tr><td><b>FAT ID/NETWORK ID</b></td><td>$[FAT/FAT_ID_NETWORK_ID]</td></tr></table>]]></text></BalloonStyle></Style><Style id="normPointStyle_FAT"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/1</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Pole ID (New)</b></td><td>$[FAT/Pole_ID__New_]</td></tr><tr><td><b>Coordinate (Lat) NEW</b></td><td>$[FAT/Coordinate__Lat__NEW]</td></tr><tr><td><b>Coordinate (Long) NEW</b></td><td>$[FAT/Coordinate__Long__NEW]</td></tr><tr><td><b>Pole Provider (New)</b></td><td>$[FAT/Pole_Provider__New_]</td></tr><tr><td><b>Pole Type</b></td><td>$[FAT/Pole_Type]</td></tr><tr><td><b>FAT ID/NETWORK ID</b></td><td>$[FAT/FAT_ID_NETWORK_ID]</td></tr></table>]]></text></BalloonStyle></Style>`;
+        const HOOK_SCHEMA_XML = `<Schema name="HOOK" id="S_HOOK_SSS"><SimpleField type="string" name="Clamp_Hook_ID"><displayName><b>Clamp_Hook_ID</b></displayName></SimpleField><SimpleField type="string" name="Clamp_Hook_LATITUDE"><displayName><b>Clamp_Hook_LATITUDE</b></displayName></SimpleField><SimpleField type="string" name="Clamp_Hook_LONGITUDE"><displayName><b>Clamp_Hook_LONGITUDE</b></displayName></SimpleField></Schema>`;
+        const HOOK_STYLE_XML = `<StyleMap id="pointStyleMap"><Pair><key>normal</key><styleUrl>#normPointStyle_HOOK</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#hlightPointStyle_HOOK</styleUrl></Pair></StyleMap><Style id="hlightPointStyle_HOOK"><IconStyle><color>ff0000ff</color><Icon><href>http://googleusercontent.com/maps/google.com/5</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Clamp_Hook_ID</b></td><td>$[HOOK/Clamp_Hook_ID]</td></tr><tr><td><b>Clamp_Hook_LATITUDE</b></td><td>$[HOOK/Clamp_Hook_LATITUDE]</td></tr><tr><td><b>Clamp_Hook_LONGITUDE</b></td><td>$[HOOK/Clamp_Hook_LONGITUDE]</td></tr></table>]]></text></BalloonStyle></Style><Style id="normPointStyle_HOOK"><IconStyle><color>ff0000ff</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_square.png</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>Clamp_Hook_ID</b></td><td>$[HOOK/Clamp_Hook_ID]</td></tr><tr><td><b>Clamp_Hook_LATITUDE</b></td><td>$[HOOK/Clamp_Hook_LATITUDE]</td></tr><tr><td><b>Clamp_Hook_LONGITUDE</b></td><td>$[HOOK/Clamp_Hook_LONGITUDE]</td></tr></table>]]></text></BalloonStyle></Style>`;
+        const HOME_SCHEMA_XML = `<Schema name="HOME" id="S_HOME_SCHEMA"><SimpleField type="string" name="HOMEPASS_ID"><displayName><b>HOMEPASS_ID</b></displayName></SimpleField><SimpleField type="string" name="CLUSTER_NAME"><displayName><b>CLUSTER_NAME</b></displayName></SimpleField><SimpleField type="string" name="PREFIX_ADDRESS"><displayName><b>PREFIX_ADDRESS</b></displayName></SimpleField><SimpleField type="string" name="STREET_NAME"><displayName><b>STREET_NAME</b></displayName></SimpleField><SimpleField type="string" name="HOUSE_NUMBER"><displayName><b>HOUSE_NUMBER</b></displayName></SimpleField><SimpleField type="string" name="BLOCK"><displayName><b>BLOCK</b></displayName></SimpleField><SimpleField type="string" name="FLOOR"><displayName><b>FLOOR</b></displayName></SimpleField><SimpleField type="string" name="RT"><displayName><b>RT</b></displayName></SimpleField><SimpleField type="string" name="RW"><displayName><b>RW</b></displayName></SimpleField><SimpleField type="string" name="DISTRICT"><displayName><b>DISTRICT</b></displayName></SimpleField><SimpleField type="string" name="SUB_DISTRICT"><displayName><b>SUB_DISTRICT</b></displayName></SimpleField><SimpleField type="string" name="FDT_CODE"><displayName><b>FDT_CODE</b></displayName></SimpleField><SimpleField type="string" name="FAT_CODE"><displayName><b>FAT_CODE</b></displayName></SimpleField><SimpleField type="string" name="BUILDING_LATITUDE"><displayName><b>BUILDING_LATITUDE</b></displayName></SimpleField><SimpleField type="string" name="BUILDING_LONGITUDE"><displayName><b>BUILDING_LONGITUDE</b></displayName></SimpleField><SimpleField type="string" name="Category_BizPass"><displayName><b>Category BizPass</b></displayName></SimpleField><SimpleField type="string" name="POST_CODE"><displayName><b>POST CODE</b></displayName></SimpleField><SimpleField type="string" name="ADDRESS_POLE___FAT"><displayName><b>ADDRESS POLE / FAT</b></displayName></SimpleField><SimpleField type="string" name="OV_UG"><displayName><b>OV_UG</b></displayName></SimpleField><SimpleField type="string" name="HOUSE_COMMENT_"><displayName><b>HOUSE_COMMENT_</b></displayName></SimpleField><SimpleField type="string" name="BUILDING_NAME"><displayName><b>BUILDING_NAME</b></displayName></SimpleField><SimpleField type="string" name="TOWER"><displayName><b>TOWER</b></displayName></SimpleField><SimpleField type="string" name="APTN"><displayName><b>APTN</b></displayName></SimpleField><SimpleField type="string" name="FIBER_NODE__HFC_"><displayName><b>FIBER_NODE__HFC_</b></displayName></SimpleField><SimpleField type="string" name="ID_Area"><displayName><b>ID_Area</b></displayName></SimpleField><SimpleField type="string" name="Clamp_Hook_ID"><displayName><b>Clamp_Hook_ID</b></displayName></SimpleField></Schema>`;
+        const HOME_STYLE_XML = `<StyleMap id="pointStyleMapHOME"><Pair><key>normal</key><styleUrl>#normPointStyleHOME</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#hlightPointStyleHOME</styleUrl></Pair></StyleMap><Style id="hlightPointStyleHOME"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/0</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>HOMEPASS_ID</b></td><td>$[HOME/HOMEPASS_ID]</td></tr><tr><td><b>CLUSTER_NAME</b></td><td>$[HOME/CLUSTER_NAME]</td></tr><tr><td><b>PREFIX_ADDRESS</b></td><td>$[HOME/PREFIX_ADDRESS]</td></tr><tr><td><b>STREET_NAME</b></td><td>$[HOME/STREET_NAME]</td></tr><tr><td><b>HOUSE_NUMBER</b></td><td>$[HOME/HOUSE_NUMBER]</td></tr><tr><td><b>BLOCK</b></td><td>$[HOME/BLOCK]</td></tr><tr><td><b>FLOOR</b></td><td>$[HOME/FLOOR]</td></tr><tr><td><b>RT</b></td><td>$[HOME/RT]</td></tr><tr><td><b>RW</b></td><td>$[HOME/RW]</td></tr><tr><td><b>DISTRICT</b></td><td>$[HOME/DISTRICT]</td></tr><tr><td><b>SUB_DISTRICT</b></td><td>$[HOME/SUB_DISTRICT]</td></tr><tr><td><b>FDT_CODE</b></td><td>$[HOME/FDT_CODE]</td></tr><tr><td><b>FAT_CODE</b></td><td>$[HOME/FAT_CODE]</td></tr><tr><td><b>BUILDING_LATITUDE</b></td><td>$[HOME/BUILDING_LATITUDE]</td></tr><tr><td><b>BUILDING_LONGITUDE</b></td><td>$[HOME/BUILDING_LONGITUDE]</td></tr><tr><td><b>Category BizPass</b></td><td>$[HOME/Category_BizPass]</td></tr><tr><td><b>POST CODE</b></td><td>$[HOME/POST_CODE]</td></tr><tr><td><b>ADDRESS POLE / FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr><tr><td><b>OV_UG</b></td><td>$[HOME/OV_UG]</td></tr><tr><td><b>HOUSE_COMMENT_</b></td><td>$[HOME/HOUSE_COMMENT_]</td></tr><tr><td><b>BUILDING_NAME</b></td><td>$[HOME/BUILDING_NAME]</td></tr><tr><td><b>TOWER</b></td><td>$[HOME/TOWER]</td></tr><tr><td><b>APTN</b></td><td>$[HOME/APTN]</td></tr><tr><td><b>FIBER_NODE__HFC_</b></td><td>$[HOME/FIBER_NODE__HFC_]</td></tr><tr><td><b>ID_Area</b></td><td>$[HOME/ID_Area]</td></tr><tr><td><b>Clamp_Hook_ID</b></td><td>$[HOME/Clamp_Hook_ID]</td></tr></table>]]></text></BalloonStyle></Style><Style id="normPointStyleHOME"><IconStyle><Icon><href>http://googleusercontent.com/maps/google.com/1</href></Icon></IconStyle><BalloonStyle><text><![CDATA[<table border="0"><tr><td><b>HOMEPASS_ID</b></td><td>$[HOME/HOMEPASS_ID]</td></tr><tr><td><b>CLUSTER_NAME</b></td><td>$[HOME/CLUSTER_NAME]</td></tr><tr><td><b>PREFIX_ADDRESS</b></td><td>$[HOME/PREFIX_ADDRESS]</td></tr><tr><td><b>STREET_NAME</b></td><td>$[HOME/STREET_NAME]</td></tr><tr><td><b>HOUSE_NUMBER</b></td><td>$[HOME/HOUSE_NUMBER]</td></tr><tr><td><b>BLOCK</b></td><td>$[HOME/BLOCK]</td></tr><tr><td><b>FLOOR</b></td><td>$[HOME/FLOOR]</td></tr><tr><td><b>RT</b></td><td>$[HOME/RT]</td></tr><tr><td><b>RW</b></td><td>$[HOME/RW]</td></tr><tr><td><b>DISTRICT</b></td><td>$[HOME/DISTRICT]</td></tr><tr><td><b>SUB_DISTRICT</b></td><td>$[HOME/SUB_DISTRICT]</td></tr><tr><td><b>FDT_CODE</b></td><td>$[HOME/FDT_CODE]</td></tr><tr><td><b>FAT_CODE</b></td><td>$[HOME/FAT_CODE]</td></tr><tr><td><b>BUILDING_LATITUDE</b></td><td>$[HOME/BUILDING_LATITUDE]</td></tr><tr><td><b>BUILDING_LONGITUDE</b></td><td>$[HOME/BUILDING_LONGITUDE]</td></tr><tr><td><b>Category BizPass</b></td><td>$[HOME/Category_BizPass]</td></tr><tr><td><b>POST CODE</b></td><td>$[HOME/POST_CODE]</td></tr><tr><td><b>ADDRESS POLE / FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr><tr><td><b>OV_UG</b></td><td>$[HOME/OV_UG]</td></tr><tr><td><b>HOUSE_COMMENT_</b></td><td>$[HOME/HOUSE_COMMENT_]</td></tr><tr><td><b>BUILDING_NAME</b></td><td>$[HOME/BUILDING_NAME]</td></tr><tr><td><b>TOWER</b></td><td>$[HOME/TOWER]</td></tr><tr><td><b>APTN</b></td><td>$[HOME/APTN]</td></tr><tr><td><b>FIBER_NODE__HFC_</b></td><td>$[HOME/FIBER_NODE__HFC_]</td></tr><tr><td><b>ID_Area</b></td><td>$[HOME/ID_Area]</td></tr><tr><td><b>Clamp_Hook_ID</b></td><td>$[HOME/Clamp_Hook_ID]</td></tr></table>]]></text></BalloonStyle></Style>`;
+
+        const ALL_SCHEMAS_AND_STYLES =
+            POLE_SCHEMA_XML + POLE_STYLE_XML +
+            FDT_SCHEMA_XML + FDT_STYLE_XML +
+            FAT_SCHEMA_XML + FAT_STYLE_XML +
+            HOOK_SCHEMA_XML + HOOK_STYLE_XML +
+            HOME_SCHEMA_XML + HOME_STYLE_XML;
+
+
+        // === FUNGSI UTAMA PROSES ===
+        async function processKMZ() {
+            logHeader("Memulai Proses...");
+            processBtn.disabled = true;
+            downloadLink.style.display = 'none';
+
+            const provider = geocoderProvider.value;
+            const gmapsApiKey = gmapsApiKeyInput.value;
+            const mapboxToken = mapboxTokenInput.value;
+
+            if (provider === 'gmaps' && !gmapsApiKey) {
+                log('error', "Penyedia 'Google Maps' dipilih, tapi API Key kosong!");
+                processBtn.disabled = false;
+                return;
+            }
+            if (provider === 'mapbox' && !mapboxToken) {
+                log('error', "Penyedia 'Mapbox v6' dipilih, tapi Access Token kosong!");
+                processBtn.disabled = false;
+                return;
+            }
+
+            if (provider === 'nominatim') log('warn', "Mode Nama Jalan: Nominatim (Gratis, Lambat).");
+            else if (provider === 'gmaps') log('info', "Mode Nama Jalan: Google Maps (Cepat).");
+            else if (provider === 'mapbox') log('info', "Mode Nama Jalan: Mapbox v6 (Cepat).");
+            else log('info', "Mode Nama Jalan: Dinonaktifkan (Proses Cepat).");
+
+
+            try {
+                // 1. Baca data dari form
+                const formData = {};
+                for (const key in manualInputs) {
+                    formData[key] = manualInputs[key].value;
+                }
+                log('info', "Data manual telah dibaca.");
+
+                // 2. Buka file KMZ (zip)
+                log('info', "Membuka file KMZ...");
+                const jszip = new JSZip();
+                const zip = await jszip.loadAsync(originalKmzFile);
+
+                // 3. Cari file KML utama (doc.kml)
+                let kmlFileEntry = zip.file("doc.kml");
+                if (!kmlFileEntry) {
+                    const kmlFiles = zip.file(/.kml$/i);
+                    if (kmlFiles.length === 0) throw new Error("Tidak ada file .kml ditemukan di dalam KMZ.");
+                    kmlFileEntry = kmlFiles[0];
+                }
+                log('success', `File KML ditemukan: ${kmlFileEntry.name}`);
+
+                // 4. Baca KML sebagai teks dan parse sebagai XML
+                const kmlString = await kmlFileEntry.async("string");
+                const parser = new DOMParser();
+                const kmlDoc = parser.parseFromString(kmlString, "application/xml");
+                if (kmlDoc.getElementsByTagName("parsererror").length > 0) throw new Error("Gagal mem-parsing file KML.");
+
+                const documentEl = kmlDoc.querySelector("Document");
+                if (!documentEl) throw new Error("Struktur KML tidak valid. Tag <Document> tidak ditemukan.");
+
+                // 5. Sisipkan SEMUA Schema dan StyleMap baru
+                log('info', "Menyisipkan semua Schema dan Style baru...");
+                const stylesDoc = parser.parseFromString(`<root>${ALL_SCHEMAS_AND_STYLES}</root>`, "application/xml");
+                Array.from(stylesDoc.documentElement.childNodes).reverse().forEach(node => {
+                    documentEl.prepend(kmlDoc.importNode(node, true));
+                });
+
+                // 6. Kumpulkan data referensi SPASIAL
+                logHeader("Mengumpulkan Data Referensi Spasial...");
+
+                const findFolder = (rootEl, folderName) => {
+                    const folders = rootEl.getElementsByTagName("Folder");
+                    return Array.from(folders).find(f => f.querySelector(`:scope > name`)?.textContent.trim() === folderName);
+                };
+
+                const distribusiFolder = findFolder(documentEl, "DISTRIBUSI");
+                if (!distribusiFolder) throw new Error("Folder <DISTRIBUSI> tidak ditemukan.");
+                log('success', "Folder <DISTRIBUSI> ditemukan.");
+
+                // Helper untuk mengekstrak titik
+                const getPointFeatures = (folder, folderName) => {
+                    if (!folder) {
+                        log('warn', `Folder <${folderName}> tidak ditemukan.`);
+                        return turf.featureCollection([]);
+                    }
+                    const placemarks = folder.querySelectorAll(":scope > Placemark");
+                    const features = Array.from(placemarks).map(pm => {
+                        const name = pm.querySelector(":scope > name")?.textContent.trim() || "NO_NAME";
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+                        if (!coordsEl) return null;
+                        const coords = coordsEl.textContent.trim();
+                        const [lon, lat] = coords.split(',').map(parseFloat);
+                        return turf.point([lon, lat], { name: name });
+                    }).filter(Boolean);
+                    log('success', `Data <${folderName}> dikumpulkan: ${features.length} titik.`);
+                    return turf.featureCollection(features);
+                };
+
+                // Kumpulkan POLE dan HOOK sebagai FeatureCollection untuk kueri 'nearest'
+                const poleFolder = findFolder(distribusiFolder, "POLE");
+                const poleFeatures = getPointFeatures(poleFolder, "POLE");
+
+                const hookFolder = findFolder(distribusiFolder, "HOOK");
+                const hookFeatures = getPointFeatures(hookFolder, "HOOK");
+
+                // Kumpulkan BOUNDARY FAT
+                const boundaryFatFolder = findFolder(distribusiFolder, "BOUNDARY FAT");
+                let fatPolygons = [];
+                if (boundaryFatFolder) {
+                    const fatPlacemarks = boundaryFatFolder.querySelectorAll(":scope > Placemark");
+                    fatPolygons = Array.from(fatPlacemarks).map(pm => {
+                        const name = pm.querySelector(":scope > name")?.textContent.trim() || "NO_NAME";
+                        const coordsString = pm.querySelector(":scope > Polygon > outerBoundaryIs > LinearRing > coordinates")?.textContent.trim();
+                        if (!coordsString) return null;
+                        const coordsList = coordsString.split(/\s+/).map(c => c.split(',').map(parseFloat).slice(0, 2));
+                        if (coordsList.length > 0 && (coordsList[0][0] !== coordsList[coordsList.length - 1][0] || coordsList[0][1] !== coordsList[coordsList.length - 1][1])) {
+                            coordsList.push(coordsList[0]);
+                        }
+                        return turf.polygon([coordsList], { name: name });
+                    }).filter(Boolean);
+                    log('success', `Data BOUNDARY FAT dikumpulkan: ${fatPolygons.length} poligon.`);
+                } else {
+                    log('warn', "Folder BOUNDARY FAT tidak ditemukan. FAT_CODE akan '-'");
+                }
+
+                // Ambil referensi folder lain
+                const fdtFolder = findFolder(distribusiFolder, "FDT");
+                const fatFolder = findFolder(distribusiFolder, "FAT");
+                const homeFolder = findFolder(distribusiFolder, "HOME");
+
+                // Helper untuk membersihkan placemark
+                const cleanPlacemark = (pm) => {
+                    const desc = pm.querySelector(":scope > description");
+                    if (desc) desc.textContent = "";
+                    const ext = pm.querySelector(":scope > ExtendedData");
+                    if (ext) ext.remove();
+                    const style = pm.querySelector(":scope > Style");
+                    if (style) style.remove();
+                };
+
+                // Helper untuk menambah ExtendedData
+                const addExtendedData = (pm, xmlString) => {
+                    const node = parser.parseFromString(xmlString, "application/xml").documentElement;
+                    pm.appendChild(kmlDoc.importNode(node, true));
+                };
+
+                // Helper untuk set styleUrl
+                const setStyleUrl = (pm, url) => {
+                    let styleUrlEl = pm.querySelector(":scope > styleUrl");
+                    if (!styleUrlEl) {
+                        styleUrlEl = kmlDoc.createElement("styleUrl");
+                        pm.appendChild(styleUrlEl);
+                    }
+                    styleUrlEl.textContent = url;
+                };
+
+                // 7. PROSES SETIAP FOLDER
+
+                // --- Proses POLE ---
+                if (poleFolder) {
+                    logHeader("Memproses folder POLE...");
+                    const placemarks = poleFolder.querySelectorAll(":scope > Placemark");
+                    placemarks.forEach(pm => {
+                        const nameEl = pm.querySelector(":scope > name");
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+                        if (!nameEl || !coordsEl) return;
+
+                        const name = nameEl.textContent.trim();
+                        const [lon, lat] = coordsEl.textContent.trim().split(',').map(parseFloat);
+
+                        cleanPlacemark(pm);
+                        setStyleUrl(pm, "#pointStyleMap0");
+
+                        const xml = `
+<ExtendedData>
+    <SchemaData schemaUrl="#S_POLE_SSSSS">
+        <SimpleData name="Pole_ID__New_">${name}</SimpleData>
+        <SimpleData name="Coordinate__Lat__NEW">${lat.toFixed(6)}</SimpleData>
+        <SimpleData name="Coordinate__Long__NEW">${lon.toFixed(6)}</SimpleData>
+        <SimpleData name="Pole_Provider__New_">${formData.poleProvider}</SimpleData>
+        <SimpleData name="Pole_Type">${formData.poleType}</SimpleData>
+    </SchemaData>
+</ExtendedData>`;
+                        addExtendedData(pm, xml);
+                    });
+                    log('success', `Selesai memproses ${placemarks.length} POLE.`);
+                }
+
+                // --- Proses HOOK ---
+                if (hookFolder) {
+                    logHeader("Memproses folder HOOK...");
+                    const placemarks = hookFolder.querySelectorAll(":scope > Placemark");
+                    placemarks.forEach(pm => {
+                        const nameEl = pm.querySelector(":scope > name");
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+                        if (!nameEl || !coordsEl) return;
+
+                        const name = nameEl.textContent.trim();
+                        const [lon, lat] = coordsEl.textContent.trim().split(',').map(parseFloat);
+
+                        cleanPlacemark(pm);
+                        setStyleUrl(pm, "#pointStyleMap");
+
+                        const xml = `
+<ExtendedData>
+    <SchemaData schemaUrl="#S_HOOK_SSS">
+        <SimpleData name="Clamp_Hook_ID">${name}</SimpleData>
+        <SimpleData name="Clamp_Hook_LATITUDE">${lat.toFixed(6)}</SimpleData>
+        <SimpleData name="Clamp_Hook_LONGITUDE">${lon.toFixed(6)}</SimpleData>
+    </SchemaData>
+</ExtendedData>`;
+                        addExtendedData(pm, xml);
+                    });
+                    log('success', `Selesai memproses ${placemarks.length} HOOK.`);
+                }
+
+                // --- Proses FDT ---
+                if (fdtFolder && poleFeatures.features.length > 0) {
+                    logHeader("Memproses folder FDT...");
+                    const placemarks = fdtFolder.querySelectorAll(":scope > Placemark");
+                    placemarks.forEach(pm => {
+                        const nameEl = pm.querySelector(":scope > name");
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+                        if (!nameEl || !coordsEl) return;
+
+                        const name = nameEl.textContent.trim();
+                        const [lon, lat] = coordsEl.textContent.trim().split(',').map(parseFloat);
+                        const fdtPoint = turf.point([lon, lat]);
+
+                        const nearestPole = turf.nearestPoint(fdtPoint, poleFeatures);
+                        const poleName = nearestPole.properties.name;
+
+                        cleanPlacemark(pm);
+                        setStyleUrl(pm, "#pointStyleMap1");
+
+                        const xml = `
+<ExtendedData>
+    <SchemaData schemaUrl="#S_FDT_SSSSSS">
+        <SimpleData name="Pole_ID__New_">${poleName}</SimpleData>
+        <SimpleData name="Coordinate__Lat__NEW">${lat.toFixed(6)}</SimpleData>
+        <SimpleData name="Coordinate__Long__NEW">${lon.toFixed(6)}</SimpleData>
+        <SimpleData name="Pole_Provider__New_">${formData.poleProvider}</SimpleData>
+        <SimpleData name="Pole_Type">${formData.poleType}</SimpleData>
+        <SimpleData name="FAT_ID_NETWORK_ID">${name}</SimpleData>
+    </SchemaData>
+</ExtendedData>`;
+                        addExtendedData(pm, xml);
+                    });
+                    log('success', `Selesai memproses ${placemarks.length} FDT.`);
+                } else if (fdtFolder) {
+                    log('warn', "Folder FDT ada, tapi tidak ada POLE untuk referensi.");
+                }
+
+                // --- Proses FAT ---
+                if (fatFolder && poleFeatures.features.length > 0) {
+                    logHeader("Memproses folder FAT...");
+                    const placemarks = fatFolder.querySelectorAll(":scope > Placemark");
+                    placemarks.forEach(pm => {
+                        const nameEl = pm.querySelector(":scope > name");
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+                        if (!nameEl || !coordsEl) return;
+
+                        const name = nameEl.textContent.trim();
+                        const [lon, lat] = coordsEl.textContent.trim().split(',').map(parseFloat);
+                        const fatPoint = turf.point([lon, lat]);
+
+                        const nearestPole = turf.nearestPoint(fatPoint, poleFeatures);
+                        const poleName = nearestPole.properties.name;
+                        const [poleLon, poleLat] = nearestPole.geometry.coordinates;
+
+                        cleanPlacemark(pm);
+                        setStyleUrl(pm, "#pointStyleMap3");
+
+                        // **PENTING: Ubah koordinat FAT agar sama dengan POLE**
+                        coordsEl.textContent = `${poleLon},${poleLat},0`;
+
+                        const xml = `
+<ExtendedData>
+    <SchemaData schemaUrl="#S_FAT_SSSSSS">
+        <SimpleData name="Pole_ID__New_">${poleName}</SimpleData>
+        <SimpleData name="Coordinate__Lat__NEW">${poleLat.toFixed(6)}</SimpleData>
+        <SimpleData name="Coordinate__Long__NEW">${poleLon.toFixed(6)}</SimpleData>
+        <SimpleData name="Pole_Provider__New_">${formData.poleProvider}</SimpleData>
+        <SimpleData name="Pole_Type">${formData.poleType}</SimpleData>
+        <SimpleData name="FAT_ID_NETWORK_ID">${name}</SimpleData>
+    </SchemaData>
+</ExtendedData>`;
+                        addExtendedData(pm, xml);
+                    });
+                    log('success', `Selesai memproses ${placemarks.length} FAT (dan memindahkan koordinatnya).`);
+                } else if (fatFolder) {
+                    log('warn', "Folder FAT ada, tapi tidak ada POLE untuk referensi.");
+                }
+
+                // --- Proses HOME ---
+                if (homeFolder) {
+                    logHeader("Memproses folder HOME...");
+                    const placemarks = homeFolder.querySelectorAll(":scope > Placemark");
+                    const totalPlacemarks = placemarks.length;
+                    let processedCount = 0;
+
+                    const fdtCode = fdtFolder ? (fdtFolder.querySelector(":scope > Placemark > name")?.textContent.trim() || "-") : "-";
+
+                    // HARUS pakai 'for...of' agar bisa 'await'
+                    for (const pm of placemarks) {
+                        processedCount++;
+                        const nameEl = pm.querySelector(":scope > name");
+                        const coordsEl = pm.querySelector(":scope > Point > coordinates");
+
+                        if (!nameEl || !coordsEl) {
+                            log('warn', `[${processedCount}/${totalPlacemarks}] Melewatkan placemark HOME tanpa nama atau koordinat.`);
+                            continue;
+                        }
+
+                        const name = nameEl.textContent.trim();
+                        if (provider === 'none') { // Log normal jika mode cepat
+                            log('info', `[${processedCount}/${totalPlacemarks}] Memproses HOME: ${name}`);
+                        }
+
+                        const [lon, lat] = coordsEl.textContent.trim().split(',').map(parseFloat);
+                        const homePoint = turf.point([lon, lat]);
+
+                        // --- Ambil Nama Jalan (Kondisional) ---
+                        let parsedName = { prefix: "JL.", name: "-" }; // Default
+                        let rawStreetName = null;
+
+                        if (provider === 'nominatim') {
+                            log('warn', `[${processedCount}/${totalPlacemarks}] Memproses ${name} (Nominatim: Lambat 1 dtk...)`);
+                            await sleep(1100);
+                            rawStreetName = await getNominatimStreetName(lat, lon);
+
+                        } else if (provider === 'gmaps') {
+                            log('info', `[${processedCount}/${totalPlacemarks}] Memproses ${name} (Google Maps...)`);
+                            rawStreetName = await getGmapsStreetName(lat, lon, gmapsApiKey);
+
+                        } else if (provider === 'mapbox') {
+                            log('info', `[${processedCount} / ${totalPlacemarks}] Memproses ${name}(Mapbox v6...)`);
+                            rawStreetName = await getMapboxV6StreetName(lat, lon, mapboxToken);
+                        }
+
+                        // Log hasil (hanya jika provider dipilih)
+                        if (provider !== 'none') {
+                            if (rawStreetName) {
+                                log('success', `... [${processedCount}/${totalPlacemarks}] Nama jalan: ${rawStreetName}`);
+                            } else {
+                                log('warn', `... [${processedCount}/${totalPlacemarks}] Nama jalan tidak ditemukan.`);
+                            }
+                        }
+
+                        parsedName = parseRoadName(rawStreetName);
+                        // ------------------------------------
+
+                        // Cari FAT_CODE (Point in Polygon)
+                        let fatCode = "-";
+                        for (const polygon of fatPolygons) {
+                            if (turf.booleanPointInPolygon(homePoint, polygon)) {
+                                fatCode = polygon.properties.name;
+                                break;
+                            }
+                        }
+
+                        // Cari Clamp_Hook_ID (Nearest Point)
+                        let clampHookID = "-";
+                        if (hookFeatures.features.length > 0) {
+                            const nearestHook = turf.nearestPoint(homePoint, hookFeatures);
+                            const distance = turf.distance(homePoint, nearestHook, { units: 'meters' });
+                            if (distance <= 35) {
+                                clampHookID = nearestHook.properties.name;
+                            }
+                        }
+
+                        const houseComment = (clampHookID !== "-") ? formData.houseComment : "-";
+
+                        cleanPlacemark(pm);
+                        setStyleUrl(pm, "#pointStyleMapHOME");
+
+                        const xml = `
+<ExtendedData>
+    <SchemaData schemaUrl="#S_HOME_SCHEMA">
+        <SimpleData name="HOMEPASS_ID">-</SimpleData>
+        <SimpleData name="CLUSTER_NAME">${formData.clusterName}</SimpleData>
+        <SimpleData name="PREFIX_ADDRESS">${parsedName.prefix}</SimpleData>
+        <SimpleData name="STREET_NAME">${parsedName.name}</SimpleData>
+        <SimpleData name="HOUSE_NUMBER">${name}</SimpleData>
+        <SimpleData name="BLOCK">-</SimpleData>
+        <SimpleData name="FLOOR">-</SimpleData>
+        <SimpleData name="RT">-</SimpleData>
+        <SimpleData name="RW">-</SimpleData>
+        <SimpleData name="DISTRICT">${formData.district}</SimpleData>
+        <SimpleData name="SUB_DISTRICT">${formData.subDistrict}</SimpleData>
+        <SimpleData name="FDT_CODE">${fdtCode}</SimpleData>
+        <SimpleData name="FAT_CODE">${fatCode}</SimpleData>
+        <SimpleData name="BUILDING_LATITUDE">${lat.toFixed(6)}</SimpleData>
+        <SimpleData name="BUILDING_LONGITUDE">${lon.toFixed(6)}</SimpleData>
+        <SimpleData name="Category_BizPass">${formData.categoryBizPass}</SimpleData>
+        <SimpleData name="POST_CODE">${formData.postCode}</SimpleData>
+        <SimpleData name="ADDRESS_POLE___FAT">-</SimpleData>
+        <SimpleData name="OV_UG">${formData.ovUg}</SimpleData>
+        <SimpleData name="HOUSE_COMMENT_">${houseComment}</SimpleData>
+        <SimpleData name="BUILDING_NAME">-</SimpleData>
+        <SimpleData name="TOWER">-</SimpleData>
+        <SimpleData name="APTN">-</SimpleData>
+        <SimpleData name="FIBER_NODE__HFC_">-</SimpleData>
+        <SimpleData name="ID_Area">${formData.idArea}</SimpleData>
+        <SimpleData name="Clamp_Hook_ID">${clampHookID}</SimpleData>
+    </SchemaData>
+</ExtendedData>`;
+                        addExtendedData(pm, xml);
+                    } // --- Akhir loop for...of ---
+
+                    log('success', `Selesai memproses ${placemarks.length} HOME.`);
+                }
+
+                // 8. Serialisasi KML
+                const serializer = new XMLSerializer();
+                const newKmlString = serializer.serializeToString(kmlDoc);
+
+                // 9. Perbarui file KML di dalam zip
+                zip.file(kmlFileEntry.name, newKmlString);
+
+                // 10. Hasilkan file KMZ baru
+                log('info', "Membuat file KMZ baru...");
+                const newKmzContent = await zip.generateAsync({
+                    type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 }
+                });
+
+                // 11. Buat link download
+                const url = URL.createObjectURL(newKmzContent);
+                downloadLink.href = url;
+                downloadLink.download = `processed_${provider}_${originalKmzFile.name}`;
+                downloadLink.style.display = 'block';
+
+                logHeader("PROSES SELESAI");
+                log('success', "File KMZ baru siap untuk diunduh.");
+
+            } catch (error) {
+                log('error', `Terjadi kesalahan: ${error.message}`);
+                console.error(error);
+            } finally {
+                processBtn.disabled = false;
+            }
+        }
+
+    </script>
+</body>
+
+</html>
