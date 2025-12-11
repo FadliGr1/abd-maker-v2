@@ -5,286 +5,442 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KMZ Metadata Processor</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
     <style>
+        /* === COSMIC BUBBLE THEME === */
         :root {
-            --bg-color: #1e1e2e;
-            --container-color: #27293d;
-            --text-color: #f1f1f1;
-            --primary-color: #00bfff;
-            --input-bg: #3b3e5b;
-            --border-color: #4a4d70;
-            --log-bg: #111;
-            --success-color: #00ff7f;
-            --error-color: #ff4d4d;
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-color: #ffffff;
+            --text-muted: #e2e8f0;
+            --input-bg: rgba(0, 0, 0, 0.3);
+            --success-color: #4ade80;
+            --warn-color: #fbbf24;
+            --error-color: #f87171;
+            --glow-color: rgba(118, 75, 162, 0.6);
         }
 
+        /* Animated Background */
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
             margin: 0;
-            padding: 2rem;
+            padding: 0;
+            font-family: 'Fredoka', sans-serif;
+            background: #0f0c29;
+            background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a1a2e);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
             display: flex;
             justify-content: center;
+            align-items: center;
         }
 
-        .container {
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating Bubbles Background */
+        .bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
             width: 100%;
-            max-width: 1000px;
-            background-color: var(--container-color);
-            border-radius: 12px;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: rise 10s infinite ease-in;
+        }
+
+        .bubble:nth-child(1) { left: 10%; width: 80px; height: 80px; animation-duration: 8s; animation-delay: 0s; }
+        .bubble:nth-child(2) { left: 20%; width: 20px; height: 20px; animation-duration: 5s; animation-delay: 1s; }
+        .bubble:nth-child(3) { left: 35%; width: 50px; height: 50px; animation-duration: 7s; animation-delay: 2s; }
+        .bubble:nth-child(4) { left: 50%; width: 80px; height: 80px; animation-duration: 11s; animation-delay: 0s; }
+        .bubble:nth-child(5) { left: 65%; width: 35px; height: 35px; animation-duration: 6s; animation-delay: 1s; }
+        .bubble:nth-child(6) { left: 80%; width: 60px; height: 60px; animation-duration: 8s; animation-delay: 3s; }
+        .bubble:nth-child(7) { left: 90%; width: 45px; height: 45px; animation-duration: 9s; animation-delay: 2s; }
+
+        @keyframes rise {
+            0% { bottom: -100px; transform: translateX(0); }
+            50% { transform: translateX(100px); }
+            100% { bottom: 1080px; transform: translateX(-200px); }
+        }
+
+        /* Main Container */
+        .app-container {
+            position: relative;
+            z-index: 10;
+            width: 95%;
+            height: 90%;
+            max-width: 1200px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: slideUp 0.8s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
+        .app-header {
+            padding: 1.2rem 2rem;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .app-header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            background: linear-gradient(to right, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        /* Body Layout */
+        .app-body {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        /* Scrollable Content */
+        .scrollable-content {
+            flex: 1;
+            overflow-y: auto;
             padding: 2rem;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 2fr 1fr;
             gap: 2rem;
+            scrollbar-width: thin;
         }
 
-        @media (max-width: 800px) {
-            .container {
-                grid-template-columns: 1fr;
-            }
-        }
+        .scrollable-content::-webkit-scrollbar { width: 8px; }
+        .scrollable-content::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,0.3); border-radius: 20px; }
 
-        h1 {
-            grid-column: 1 / -1;
-            text-align: center;
-            color: var(--primary-color);
-            margin-top: 0;
-            border-bottom: 2px solid var(--border-color);
-            padding-bottom: 1rem;
-        }
-
-        h2 {
-            color: var(--primary-color);
-            opacity: 0.8;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-top: 0;
-        }
-
-        .column {
+        .form-column {
             display: flex;
             flex-direction: column;
             gap: 1.5rem;
         }
 
+        .log-column {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .column {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: transform 0.3s ease;
+        }
+
+        .column:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            font-size: 1.3rem;
+            margin-top: 0;
+            color: #a5b4fc;
+            border-bottom: 2px dashed rgba(255, 255, 255, 0.2);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
         .form-group {
             display: flex;
             flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
         }
 
-        .form-group label {
-            margin-bottom: 0.5rem;
+        label {
+            font-size: 0.95rem;
+            color: #e2e8f0;
             font-weight: 500;
         }
 
-        .form-group input[type="text"],
-        .form-group input[type="file"],
-        .form-group select {
-            width: 100%;
-            padding: 0.8rem;
-            background-color: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            color: var(--text-color);
-            box-sizing: border-box;
-            /* Menjamin padding tidak merusak layout */
+        input[type="text"],
+        input[type="password"],
+        select {
+            background: var(--input-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
         }
 
-        .form-group input[type="file"] {
+        input:focus, select:focus {
+            outline: none;
+            border-color: #a5b4fc;
+            background: rgba(0, 0, 0, 0.5);
+            box-shadow: 0 0 15px var(--glow-color);
+        }
+
+        input[type="file"] {
+            background: rgba(255,255,255,0.1);
             padding: 0.5rem;
+            border-radius: 12px;
+            color: #fff;
             cursor: pointer;
         }
 
-        .form-group input::placeholder {
-            color: #9a9ca9;
+        input[type="file"]::file-selector-button {
+            border: none;
+            background: var(--primary-gradient);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
+            cursor: pointer;
+            margin-right: 10px;
         }
 
-        .form-group small {
+        small {
+            color: rgba(255,255,255,0.5);
             font-size: 0.8rem;
-            color: #b0b0c0;
-            margin-top: 4px;
         }
 
         .form-check {
             display: flex;
             align-items: center;
-            background-color: var(--input-bg);
-            padding: 0.8rem;
-            border-radius: 6px;
-            border: 1px solid var(--border-color);
+            background: rgba(255,255,255,0.05);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
         }
 
         .form-check input {
-            margin-right: 10px;
-            transform: scale(1.2);
+            margin-right: 15px;
+            transform: scale(1.3);
+            accent-color: #a5b4fc;
         }
 
+        /* Buttons */
         .button {
-            padding: 0.9rem 1.5rem;
             border: none;
-            border-radius: 6px;
-            font-size: 1rem;
+            padding: 1rem;
+            border-radius: 16px;
+            font-family: 'Fredoka', sans-serif;
             font-weight: 600;
+            font-size: 1.1rem;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .btn-primary {
-            background-color: var(--primary-color);
-            color: var(--bg-color);
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
         }
 
-        .btn-primary:hover {
-            opacity: 0.85;
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(118, 75, 162, 0.5);
         }
 
         .btn-secondary {
-            background-color: var(--success-color);
-            color: var(--bg-color);
+            background: transparent;
+            border: 2px solid #4ade80;
+            color: #4ade80;
+            margin-top: 1rem;
         }
 
         .btn-secondary:hover {
-            opacity: 0.85;
+            background: #4ade80;
+            color: #0f172a;
         }
 
         .button:disabled {
-            background-color: var(--border-color);
-            color: #777;
+            background: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.3);
             cursor: not-allowed;
+            box-shadow: none;
         }
 
-        .log-container {
-            grid-column: 1 / -1;
-        }
-
+        /* Log */
         #log {
-            background-color: var(--log-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
+            height: 400px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
             padding: 1rem;
-            height: 300px;
             overflow-y: auto;
-            font-family: "Courier New", Courier, monospace;
+            font-family: 'Consolas', monospace;
             font-size: 0.9rem;
-            white-space: pre-wrap;
-            word-wrap: break-word;
+            scrollbar-width: thin;
         }
 
-        .log-entry {
-            margin-bottom: 5px;
-        }
+        #log::-webkit-scrollbar { width: 8px; }
+        #log::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,0.3); border-radius: 20px; }
 
-        .log-success {
-            color: var(--success-color);
-        }
+        .log-entry { margin-bottom: 5px; animation: fadeIn 0.3s ease; }
+        .log-info { color: #bfdbfe; }
+        .log-success { color: #bbf7d0; font-weight: bold; }
+        .log-warn { color: #fde68a; }
+        .log-error { color: #fecaca; }
+        .log-header { color: #c4b5fd; font-weight: bold; border-bottom: 1px dashed rgba(255,255,255,0.2); margin-top: 10px; padding-bottom: 5px; }
 
-        .log-error {
-            color: var(--error-color);
-        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-        .log-info {
-            color: #f1f1f1;
-        }
-
-        .log-warn {
-            color: #ffd700;
-        }
-
-        .log-header {
-            color: var(--primary-color);
-            font-weight: bold;
-            margin-top: 10px;
-            border-bottom: 1px dashed var(--border-color);
+        /* Responsive */
+        @media (max-width: 900px) {
+            .scrollable-content { grid-template-columns: 1fr; }
+            .app-container { width: 100%; height: 100%; border-radius: 0; }
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
 </head>
 
 <body>
 
-    <div class="container">
-        <h1>🗺️ ABD Maker by FadliGr versi agak laen</h1>
+    <div class="bubbles">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
 
-        <div class="column">
-            <h2>Data Input Aset (POLE)</h2>
-            <div class="form-group">
-                <label for="poleProvider">Pole_Provider__New_</label>
-                <input type="text" id="poleProvider" value="LN">
-            </div>
-            <div class="form-group">
-                <label for="poleType">Pole_Type</label>
-                <input type="text" id="poleType" value="7/250">
-            </div>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>🗺️ ABD Maker by FadliGr (versi agak laen)</h1>
+        </header>
 
-            <h2>Data Input HOME</h2>
-            <div class="form-group">
-                <label for="clusterName">CLUSTER_NAME</label>
-                <input type="text" id="clusterName" value="BANTAN">
-            </div>
-            <div class="form-group">
-                <label for="district">DISTRICT</label>
-                <input type="text" id="district" value="MEDAN TEMBUNG">
-            </div>
-            <div class="form-group">
-                <label for="subDistrict">SUB_DISTRICT</label>
-                <input type="text" id="subDistrict" value="BANTAN">
-            </div>
-            <div class="form-group">
-                <label for="categoryBizPass">Category_BizPass</label>
-                <select id="categoryBizPass">
-                    <option value="RESIDENCE">RESIDENCE</option>
-                    <option value="SOHO">SOHO</option>
-                    <option value="BUSINESS">BUSINESS</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="postCode">POST_CODE</label>
-                <input type="text" id="postCode" value="20224">
-            </div>
-            <div class="form-group">
-                <label for="ovUg">OV_UG</label>
-                <select id="ovUg">
-                    <option value="O">O (Overhead)</option>
-                    <option value="U">U (Underground)</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="idArea">ID_Area</label>
-                <input type="text" id="idArea" value="12MDN02448AS-01">
-            </div>
-            <div class="form-group">
-                <label for="houseComment">HOUSE_COMMENT_</label>
-                <input type="text" id="houseComment" value="NEED SURVEY">
-                <small>(Hanya diisi untuk HOME yg memiliki Clamp_Hook_ID)</small>
+        <div class="app-body">
+            <div class="scrollable-content">
+
+                <div class="form-column">
+                    <div class="column">
+                        <h2>⚡ Data Input Aset (POLE)</h2>
+                        <div class="form-group">
+                            <label for="poleProvider">Pole_Provider__New_</label>
+                            <input type="text" id="poleProvider" value="LN">
+                        </div>
+                        <div class="form-group">
+                            <label for="poleType">Pole_Type</label>
+                            <input type="text" id="poleType" value="7/250">
+                        </div>
+                    </div>
+
+                    <div class="column">
+                        <h2>🏠 Data Input HOME</h2>
+                        <div class="form-group">
+                            <label for="clusterName">CLUSTER_NAME</label>
+                            <input type="text" id="clusterName" value="BANTAN">
+                        </div>
+                        <div class="form-group">
+                            <label for="district">DISTRICT</label>
+                            <input type="text" id="district" value="MEDAN TEMBUNG">
+                        </div>
+                        <div class="form-group">
+                            <label for="subDistrict">SUB_DISTRICT</label>
+                            <input type="text" id="subDistrict" value="BANTAN">
+                        </div>
+                        <div class="form-group">
+                            <label for="categoryBizPass">Category_BizPass</label>
+                            <select id="categoryBizPass">
+                                <option value="RESIDENCE">RESIDENCE</option>
+                                <option value="SOHO">SOHO</option>
+                                <option value="BUSINESS">BUSINESS</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="postCode">POST_CODE</label>
+                            <input type="text" id="postCode" value="20224">
+                        </div>
+                        <div class="form-group">
+                            <label for="ovUg">OV_UG</label>
+                            <select id="ovUg">
+                                <option value="O">O (Overhead)</option>
+                                <option value="U">U (Underground)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="idArea">ID_Area</label>
+                            <input type="text" id="idArea" value="12MDN02448AS-01">
+                        </div>
+                        <div class="form-group">
+                            <label for="houseComment">HOUSE_COMMENT_</label>
+                            <input type="text" id="houseComment" value="NEED SURVEY">
+                            <small>(Hanya diisi untuk HOME yg memiliki Clamp_Hook_ID)</small>
+                        </div>
+                    </div>
+
+                    <div class="column">
+                        <h2>⚙️ Proses File</h2>
+                        <div class="form-group">
+                            <label for="kmzFile">1. Pilih File KMZ</label>
+                            <input type="file" id="kmzFile" accept=".kmz">
+                        </div>
+
+                        <div class="form-check">
+                            <input type="checkbox" id="fetchStreetName">
+                            <label for="fetchStreetName">Dapatkan Nama Jalan Otomatis (Lambat dan kurang akurat, maklum gratisan)</label>
+                        </div>
+
+                        <button id="processBtn" class="button btn-primary" disabled>2. Proses File KMZ ✨</button>
+
+                        <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3. Download
+                            File KMZ Baru 📥</a>
+                    </div>
+                </div>
+
+                <div class="log-column">
+                    <div class="column" style="height: 100%; display: flex; flex-direction: column;">
+                        <h2>🖥️ Log Terminal</h2>
+                        <div id="log"></div>
+                    </div>
+                </div>
+
             </div>
         </div>
-
-        <div class="column">
-            <h2>Proses File</h2>
-            <div class="form-group">
-                <label for="kmzFile">1. Pilih File KMZ</label>
-                <input type="file" id="kmzFile" accept=".kmz">
-            </div>
-
-            <div class="form-check">
-                <input type="checkbox" id="fetchStreetName">
-                <label for="fetchStreetName">Dapatkan Nama Jalan Otomatis (Lambat dan kurang akurat, maklum
-                    gratisan)</label>
-            </div>
-            <button id="processBtn" class="button btn-primary" disabled>2. Proses File KMZ</button>
-
-            <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3. Download
-                File KMZ Baru</a>
-        </div>
-
-        <div class="log-container">
-            <h2>Log Proses</h2>
-            <div id="log"></div>
-        </div>
-
     </div>
 
     <script>
@@ -317,7 +473,7 @@
                 processBtn.disabled = false;
                 downloadLink.style.display = 'none';
                 logEl.innerHTML = ''; // Bersihkan log
-                log('info', `File dipilih: ${originalKmzFile.name}`);
+                log('info', `📁 File dipilih: ${originalKmzFile.name}`);
             } else {
                 processBtn.disabled = true;
             }
@@ -336,6 +492,14 @@
 
         function logHeader(message) {
             log('header', message);
+        }
+
+        function triggerConfetti() {
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
         }
 
         // === FUNGSI HELPER (NAMA JALAN) ===
@@ -388,6 +552,7 @@
         }
 
         // === DEFINISI SEMUA SCHEMA & STYLE KML ===
+        // ... (Kode XML Schema & Style yang panjang dari sebelumnya. Tidak berubah) ...
 
         // --- POLE ---
         const POLE_SCHEMA_XML = `
@@ -584,7 +749,7 @@
     <tr><td><b>BUILDING_LONGITUDE</b></td><td>$[HOME/BUILDING_LONGITUDE]</td></tr>
     <tr><td><b>Category BizPass</b></td><td>$[HOME/Category_BizPass]</td></tr>
     <tr><td><b>POST CODE</b></td><td>$[HOME/POST_CODE]</td></tr>
-    <tr><td><b>ADDRESS POLE / FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr>
+    <tr><td><b>ADDRESS_POLE___FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr>
     <tr><td><b>OV_UG</b></td><td>$[HOME/OV_UG]</td></tr>
     <tr><td><b>HOUSE_COMMENT_</b></td><td>$[HOME/HOUSE_COMMENT_]</td></tr>
     <tr><td><b>BUILDING_NAME</b></td><td>$[HOME/BUILDING_NAME]</td></tr>
@@ -615,7 +780,7 @@
     <tr><td><b>BUILDING_LONGITUDE</b></td><td>$[HOME/BUILDING_LONGITUDE]</td></tr>
     <tr><td><b>Category BizPass</b></td><td>$[HOME/Category_BizPass]</td></tr>
     <tr><td><b>POST CODE</b></td><td>$[HOME/POST_CODE]</td></tr>
-    <tr><td><b>ADDRESS POLE / FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr>
+    <tr><td><b>ADDRESS_POLE___FAT</b></td><td>$[HOME/ADDRESS_POLE___FAT]</td></tr>
     <tr><td><b>OV_UG</b></td><td>$[HOME/OV_UG]</td></tr>
     <tr><td><b>HOUSE_COMMENT_</b></td><td>$[HOME/HOUSE_COMMENT_]</td></tr>
     <tr><td><b>BUILDING_NAME</b></td><td>$[HOME/BUILDING_NAME]</td></tr>
@@ -638,7 +803,7 @@
 
         // === FUNGSI UTAMA PROSES ===
         async function processKMZ() {
-            logHeader("Memulai Proses...");
+            logHeader("🚀 Memulai Proses...");
             processBtn.disabled = true;
             downloadLink.style.display = 'none';
 
@@ -1032,8 +1197,9 @@
                 downloadLink.download = `processed_${originalKmzFile.name}`;
                 downloadLink.style.display = 'block';
 
-                logHeader("PROSES SELESAI");
+                logHeader("✅ PROSES SELESAI");
                 log('success', "File KMZ baru siap untuk diunduh.");
+                triggerConfetti();
 
             } catch (error) {
                 log('error', `Terjadi kesalahan: ${error.message}`);

@@ -4,260 +4,344 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="refresh" content="0; url=https://sndapp.com/estocsv.html>
     <title>KMZ Metadata Extractor</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        /* === COSMIC BUBBLE THEME === */
         :root {
-            --bg-color: #1e1e2e;
-            --container-color: #27293d;
-            --text-color: #f1f1f1;
-            --primary-color: #00bfff;
-            --input-bg: #3b3e5b;
-            --border-color: #4a4d70;
-            --log-bg: #111;
-            --success-color: #00ff7f;
-            --error-color: #ff4d4d;
-            --warn-color: #ffd700;
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-color: #ffffff;
+            --text-muted: #e2e8f0;
+            --input-bg: rgba(0, 0, 0, 0.3);
+            --success-color: #4ade80;
+            --warn-color: #fbbf24;
+            --error-color: #f87171;
+            --glow-color: rgba(118, 75, 162, 0.6);
         }
 
-        /* === LAYOUT FULL-SCREEN BARU === */
-        html,
+        /* Animated Background */
         body {
-            height: 100vh;
-            width: 100vw;
             margin: 0;
             padding: 0;
-            overflow: hidden;
-            /* Mencegah scroll di body */
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
+            font-family: 'Fredoka', sans-serif;
+            background: #0f0c29;
+            background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a1a2e);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
             color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating Bubbles Background */
+        .bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: rise 10s infinite ease-in;
+        }
+
+        .bubble:nth-child(1) { left: 10%; width: 80px; height: 80px; animation-duration: 8s; animation-delay: 0s; }
+        .bubble:nth-child(2) { left: 20%; width: 20px; height: 20px; animation-duration: 5s; animation-delay: 1s; }
+        .bubble:nth-child(3) { left: 35%; width: 50px; height: 50px; animation-duration: 7s; animation-delay: 2s; }
+        .bubble:nth-child(4) { left: 50%; width: 80px; height: 80px; animation-duration: 11s; animation-delay: 0s; }
+        .bubble:nth-child(5) { left: 65%; width: 35px; height: 35px; animation-duration: 6s; animation-delay: 1s; }
+        .bubble:nth-child(6) { left: 80%; width: 60px; height: 60px; animation-duration: 8s; animation-delay: 3s; }
+        .bubble:nth-child(7) { left: 90%; width: 45px; height: 45px; animation-duration: 9s; animation-delay: 2s; }
+
+        @keyframes rise {
+            0% { bottom: -100px; transform: translateX(0); }
+            50% { transform: translateX(100px); }
+            100% { bottom: 1080px; transform: translateX(-200px); }
+        }
+
+        /* Main Container */
         .app-container {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            height: 85%;
+            max-width: 1200px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
             display: flex;
             flex-direction: column;
-            height: 100%;
-            width: 100%;
+            overflow: hidden;
+            animation: slideUp 0.8s ease-out;
         }
 
-        /* === HEADER BARU (DENGAN LINK) === */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
         .app-header {
             padding: 1.5rem 2rem;
-            border-bottom: 2px solid var(--border-color);
-            background-color: var(--bg-color);
-            /* Latar header sama dengan body */
+            border-bottom: 1px solid var(--glass-border);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            flex-shrink: 0;
         }
 
         .app-header h1 {
             margin: 0;
-            color: var(--primary-color);
             font-size: 1.5rem;
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
         }
 
         .header-link {
-            color: var(--primary-color);
             text-decoration: none;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
             font-weight: 500;
-            font-size: 1rem;
-            padding: 0.5rem 1rem;
-            border-radius: 6px;
-            transition: background-color 0.2s ease;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
         }
 
         .header-link:hover {
-            background-color: var(--container-color);
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(-5px);
+            border-color: rgba(255, 255, 255, 0.3);
         }
 
-        /* ================================ */
-
-        /* Kontainer 2 Kolom */
+        /* Layout */
         .main-content-wrapper {
             display: grid;
-            /* 1fr 1fr = 50% 50% */
             grid-template-columns: 1fr 1fr;
             height: 100%;
             overflow: hidden;
         }
 
-        /* Styling Kolom Kiri & Kanan */
         .content-column {
-            padding: 2rem;
+            padding: 2.5rem;
             display: flex;
             flex-direction: column;
         }
 
         .content-column.left {
             overflow-y: auto;
-            /* Kolom kiri bisa scroll jika formnya panjang */
         }
 
         .content-column.right {
-            background-color: var(--container-color);
-            border-left: 2px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.2);
+            border-left: 1px solid var(--glass-border);
             overflow: hidden;
-            /* Kontainer log tidak scroll */
         }
 
-        /* Responsif: Jadi 1 kolom di layar kecil */
-        @media (max-width: 1000px) {
-            .main-content-wrapper {
-                grid-template-columns: 1fr;
-            }
-
-            .content-column.right {
-                /* Sembunyikan log di layar kecil, atau atur tinggi minimum */
-                min-height: 300px;
-                border-left: none;
-                border-top: 2px solid var(--border-color);
-            }
-        }
-
-        /* Judul di kolom kiri */
         .content-column.left h1 {
-            text-align: left;
-            color: var(--primary-color);
             margin-top: 0;
-            border-bottom: 2px solid var(--border-color);
-            padding-bottom: 1rem;
+            color: #a5b4fc;
+            font-size: 1.8rem;
         }
 
         .content-column.left p {
-            text-align: left;
-            font-size: 1.1rem;
-            color: #c0c0d0;
+            font-size: 1rem;
+            color: #cbd5e1;
+            line-height: 1.6;
             margin-bottom: 2rem;
         }
 
+        h2 {
+            font-size: 1.2rem;
+            color: #818cf8;
+            border-bottom: 2px dashed rgba(255, 255, 255, 0.2);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Form */
         .form-group {
             display: flex;
             flex-direction: column;
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
         }
 
-        .form-group label {
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-
-        .form-group input[type="file"] {
-            width: 100%;
-            padding: 0.8rem;
-            background-color: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            color: var(--text-color);
-            box-sizing: border-box;
-            cursor: pointer;
-        }
-
-        .button {
-            padding: 0.9rem 1.5rem;
-            border: none;
-            border-radius: 6px;
-            font-size: 1rem;
+        label {
             font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        input[type="file"] {
+            background: rgba(255,255,255,0.05);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px dashed rgba(255,255,255,0.3);
+            color: #fff;
             cursor: pointer;
-            transition: all 0.2s ease;
-            margin-top: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        input[type="file"]:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: #a5b4fc;
+        }
+
+        input[type="file"]::file-selector-button {
+            border: none;
+            background: var(--primary-gradient);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
+            cursor: pointer;
+            margin-right: 15px;
+        }
+
+        /* Buttons */
+        .button {
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 16px;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            width: fit-content;
         }
 
         .btn-primary {
-            background-color: var(--primary-color);
-            color: var(--bg-color);
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
         }
 
-        .btn-primary:hover {
-            opacity: 0.85;
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.6);
         }
 
         .btn-secondary {
-            background-color: var(--success-color);
-            color: var(--bg-color);
+            background: transparent;
+            border: 2px solid #4ade80;
+            color: #4ade80;
+            margin-top: 1rem;
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .btn-secondary:hover {
-            opacity: 0.85;
+            background: #4ade80;
+            color: #0f172a;
+            transform: translateY(-2px);
         }
 
         .button:disabled {
-            background-color: var(--border-color);
-            color: #777;
+            background: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.3);
             cursor: not-allowed;
+            box-shadow: none;
         }
 
-        h2 {
-            color: var(--primary-color);
-            opacity: 0.8;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-top: 0;
-            flex-shrink: 0;
-            /* Mencegah <h2> mengecil */
-        }
-
-        /* Area Log di Kolom Kanan */
+        /* Log */
         #log {
-            background-color: var(--log-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 1rem;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
             flex: 1;
-            /* Mengisi sisa ruang di kolom kanan */
             overflow-y: auto;
-            font-family: "Courier New", Courier, monospace;
+            font-family: 'Consolas', monospace;
             font-size: 0.9rem;
-            white-space: pre-wrap;
-            word-wrap: break-word;
+            scrollbar-width: thin;
         }
 
-        .log-entry {
-            margin-bottom: 5px;
+        #log::-webkit-scrollbar {
+            width: 8px;
+        }
+        #log::-webkit-scrollbar-thumb {
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 20px;
         }
 
-        .log-success {
-            color: var(--success-color);
-        }
-
-        .log-error {
-            color: var(--error-color);
-        }
-
-        .log-info {
-            color: #f1f1f1;
-        }
-
-        .log-warn {
-            color: var(--warn-color);
-        }
-
+        .log-entry { margin-bottom: 8px; animation: fadeIn 0.3s ease; }
+        .log-info { color: #bfdbfe; }
+        .log-success { color: #bbf7d0; font-weight: bold; }
+        .log-warn { color: #fde68a; }
+        .log-error { color: #fecaca; }
         .log-header {
-            color: var(--primary-color);
+            color: #c4b5fd;
             font-weight: bold;
-            margin-top: 10px;
-            border-bottom: 1px dashed var(--border-color);
+            border-bottom: 1px dashed rgba(255,255,255,0.2);
+            margin-top: 15px;
+            padding-bottom: 5px;
         }
 
-        /* === WATERMARK BARU === */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Watermark */
         .watermark {
             position: fixed;
-            bottom: 10px;
-            right: 15px;
-            font-size: 12px;
-            color: var(--text-color);
-            opacity: 0.3;
+            bottom: 15px;
+            right: 20px;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.3);
             pointer-events: none;
+        }
+
+        @media (max-width: 900px) {
+            .main-content-wrapper { grid-template-columns: 1fr; }
+            .content-column.right { min-height: 300px; border-left: none; border-top: 1px solid var(--glass-border); }
+            .app-container { width: 100%; height: 100%; border-radius: 0; }
         }
     </style>
 </head>
 
 <body>
+
+    <div class="bubbles">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
 
     <div class="app-container">
 
@@ -271,20 +355,20 @@
             <div class="content-column left">
                 <h1>Ekstrak Metadata ke CSV</h1>
                 <p>Unggah file KMZ yang sudah diproses (dari *tool* utama) untuk mengekstrak semua metadata ke dalam
-                    file CSV.</p>
+                    file CSV. Data akan otomatis diunduh dalam format .zip.</p>
 
-                <h2>Proses Ekstraksi</h2>
+                <h2>🚀 Proses Ekstraksi</h2>
                 <div class="form-group">
                     <label for="kmzFile">1. Pilih File KMZ</label>
                     <input type="file" id="kmzFile" accept=".kmz">
                 </div>
-                <button id="extractBtn" class="button btn-primary" disabled>2. Ekstrak ke CSV</button>
+                <button id="extractBtn" class="button btn-primary" disabled>2. Ekstrak ke CSV ✨</button>
                 <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3. Download
-                    File .zip</a>
+                    File .zip 📦</a>
             </div>
 
             <div class="content-column right">
-                <h2>Log Proses</h2>
+                <h2>🖥️ Log Proses</h2>
                 <div id="log"></div>
             </div>
 
@@ -309,7 +393,7 @@
                 extractBtn.disabled = false;
                 downloadLink.style.display = 'none';
                 logEl.innerHTML = ''; // Bersihkan log
-                log('info', `File dipilih: ${originalKmzFile.name}`);
+                log('info', `📁 File dipilih: ${originalKmzFile.name}`);
             } else {
                 extractBtn.disabled = true;
             }
@@ -329,6 +413,14 @@
 
         function logHeader(message) {
             log('header', message);
+        }
+
+        function triggerConfetti() {
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
         }
 
         // === FUNGSI HELPER ===
@@ -396,7 +488,7 @@
 
         // === FUNGSI UTAMA PROSES ===
         async function extractMetadata() {
-            logHeader("Memulai Ekstraksi...");
+            logHeader("🚀 Memulai Ekstraksi...");
             extractBtn.disabled = true;
             downloadLink.style.display = 'none';
 
@@ -465,8 +557,9 @@
                 downloadLink.download = `metadata.zip`; // Nama file zip
                 downloadLink.style.display = 'block';
 
-                logHeader("PROSES SELESAI");
+                logHeader("✅ PROSES SELESAI");
                 log('success', "File metadata.zip siap untuk diunduh.");
+                triggerConfetti(); // 🎉
 
             } catch (error) {
                 log('error', `Terjadi kesalahan: ${error.message}`);
