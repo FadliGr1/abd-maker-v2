@@ -4,453 +4,437 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="refresh" content="0; url=https://sndapp.com/abd-maker-ln.html">
     <title>Orbit KMZ Processor</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
-        /* === TEMA (shadcn/ui inspired) === */
-
-        /* 1. Light Mode */
+        /* === COSMIC BUBBLE THEME === */
         :root {
-            --bg-color: #ffffff;
-            --container-color: #f8fafc;
-            --log-bg: #f1f5f9;
-            --text-color: #0f172a;
-            --text-muted: #64748b;
-            --border-color: #e2e8f0;
-            --input-bg: #ffffff;
-            --primary-color: #3b82f6;
-            --primary-text: #ffffff;
-            --success-color: #16a34a;
-            --error-color: #dc2626;
-            --warn-color: #d97706;
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-color: #ffffff;
+            --text-muted: #e2e8f0;
+            --input-bg: rgba(0, 0, 0, 0.3);
+            --success-color: #4ade80;
+            --warn-color: #fbbf24;
+            --error-color: #f87171;
+            --glow-color: rgba(118, 75, 162, 0.6);
         }
 
-        /* 2. Dark Mode (Default) */
-        :root[data-theme="dark"] {
-            --bg-color: #020817;
-            --container-color: #0f172a;
-            --log-bg: #020817;
-            --text-color: #f8fafc;
-            --text-muted: #94a3b8;
-            --border-color: #334155;
-            --input-bg: #1e293b;
-            --primary-color: #3b82f6;
-            --primary-text: #ffffff;
-            --success-color: #22c55e;
-            --error-color: #ef4444;
-            --warn-color: #f59e0b;
-        }
-
-        /* ======================================= */
-
-
-        /* === LAYOUT FULL-SCREEN (2 Kolom) === */
-        html,
+        /* Animated Background */
         body {
-            height: 100vh;
-            width: 100vw;
             margin: 0;
             padding: 0;
-            overflow: hidden;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
+            font-family: 'Fredoka', sans-serif;
+            background: #0f0c29;
+            background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a1a2e);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
             color: var(--text-color);
-            transition: background-color 0.2s ease, color 0.2s ease;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating Bubbles Background */
+        .bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: rise 10s infinite ease-in;
+        }
+
+        .bubble:nth-child(1) { left: 10%; width: 80px; height: 80px; animation-duration: 8s; animation-delay: 0s; }
+        .bubble:nth-child(2) { left: 20%; width: 20px; height: 20px; animation-duration: 5s; animation-delay: 1s; }
+        .bubble:nth-child(3) { left: 35%; width: 50px; height: 50px; animation-duration: 7s; animation-delay: 2s; }
+        .bubble:nth-child(4) { left: 50%; width: 80px; height: 80px; animation-duration: 11s; animation-delay: 0s; }
+        .bubble:nth-child(5) { left: 65%; width: 35px; height: 35px; animation-duration: 6s; animation-delay: 1s; }
+        .bubble:nth-child(6) { left: 80%; width: 60px; height: 60px; animation-duration: 8s; animation-delay: 3s; }
+        .bubble:nth-child(7) { left: 90%; width: 45px; height: 45px; animation-duration: 9s; animation-delay: 2s; }
+
+        @keyframes rise {
+            0% { bottom: -100px; transform: translateX(0); }
+            50% { transform: translateX(100px); }
+            100% { bottom: 1080px; transform: translateX(-200px); }
+        }
+
+        /* Main Container - Glassmorphism */
         .app-container {
+            position: relative;
+            z-index: 10;
+            width: 95%;
+            height: 90%;
+            max-width: 1400px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
             display: flex;
             flex-direction: column;
-            height: 100%;
-            width: 100%;
+            overflow: hidden;
+            animation: slideUp 0.8s ease-out;
         }
 
-        /* --- Header --- */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
         .app-header {
-            padding: 1rem 1.5rem;
-            border-bottom: 1px solid var(--border-color);
-            background-color: var(--bg-color);
+            padding: 1.2rem 2rem;
+            border-bottom: 1px solid var(--glass-border);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            flex-shrink: 0;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
-        }
-
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
         }
 
         .app-header h1 {
             margin: 0;
-            color: var(--text-color);
-            font-size: 1.25rem;
-            font-weight: 600;
+            font-size: 1.8rem;
+            background: linear-gradient(to right, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+            letter-spacing: 1px;
         }
 
         .header-right {
             display: flex;
             align-items: center;
-            gap: 1.5rem;
+            gap: 1rem;
         }
 
-        /* Identitas FadliGr di Header */
         .watermark-header {
-            color: var(--text-muted);
             font-size: 0.9rem;
-            font-weight: 500;
-            opacity: 0.8;
+            color: rgba(255, 255, 255, 0.7);
         }
 
         .header-link {
-            color: var(--text-muted);
             text-decoration: none;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 12px;
             font-weight: 500;
-            font-size: 0.9rem;
-            padding: 0.5rem 0.75rem;
-            border-radius: 6px;
-            transition: background-color 0.2s ease, color 0.2s ease;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
         }
 
         .header-link:hover {
-            background-color: var(--container-color);
-            color: var(--text-color);
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border-color: rgba(255, 255, 255, 0.3);
         }
 
-        /* --- Tombol Tema --- */
-        #themeToggleBtn {
-            background: none;
-            border: 1px solid var(--border-color);
-            color: var(--text-muted);
-            padding: 0.5rem;
-            border-radius: 6px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
-        }
-
-        #themeToggleBtn:hover {
-            background-color: var(--container-color);
-        }
-
-        [data-theme="dark"] .icon-sun {
-            display: none;
-        }
-
-        [data-theme="light"] .icon-moon {
-            display: none;
-        }
-
-        /* --- Wrapper Body (2 Kolom) --- */
+        /* Body Layout */
         .app-body {
             display: flex;
-            flex-direction: row;
-            flex-grow: 1;
-            height: 100%;
+            flex: 1;
             overflow: hidden;
         }
 
-        /* --- Kolom Kiri (Form) --- */
+        /* Main Content (Left) */
         .main-content {
-            flex-basis: 70%;
-            overflow-y: auto;
+            flex: 2;
             padding: 2rem;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.3) transparent;
+        }
+
+        .main-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        .main-content::-webkit-scrollbar-thumb {
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 20px;
         }
 
         .form-grid-container {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 2rem;
-        }
-
-        /* --- Kolom Kanan (Log) --- */
-        .log-container {
-            flex-basis: 30%;
-            border-left: 1px solid var(--border-color);
-            background-color: var(--container-color);
-            padding: 2rem;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
-        }
-
-        /* ======================================= */
-
-
-        /* --- Styling Form (shadcn/ui style) --- */
-        h2 {
-            color: var(--text-color);
-            font-weight: 600;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-top: 0;
-            transition: color 0.2s ease, border-color 0.2s ease;
         }
 
         .column {
             display: flex;
             flex-direction: column;
-            gap: 1.5rem;
+            gap: 1.2rem;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: transform 0.3s ease;
         }
 
+        .column:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            font-size: 1.3rem;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px dashed rgba(255, 255, 255, 0.2);
+            color: #a5b4fc;
+        }
+
+        /* Form Elements */
         .form-group {
             display: flex;
             flex-direction: column;
+            gap: 0.5rem;
         }
 
-        .form-group label {
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-            font-size: 0.9rem;
-            color: var(--text-color);
+        label {
+            font-size: 0.95rem;
+            color: #e2e8f0;
+            margin-left: 0.5rem;
         }
 
-        .form-group input[type="text"],
-        .form-group input[type="password"],
-        .form-group input[type="file"],
-        .form-group select {
-            width: 100%;
-            padding: 0.6rem 0.8rem;
-            background-color: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            color: var(--text-color);
-            box-sizing: border-box;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
+        input[type="text"],
+        input[type="password"],
+        select {
+            background: var(--input-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
         }
 
-        .form-group input:focus,
-        .form-group select:focus {
+        input:focus, select:focus {
             outline: none;
-            border-color: var(--primary-color);
-            box-shadow: 0 0 0 1px var(--primary-color);
+            border-color: #a5b4fc;
+            background: rgba(0, 0, 0, 0.5);
+            box-shadow: 0 0 15px var(--glow-color);
+            transform: scale(1.02);
         }
 
-        .form-group input[type="file"] {
+        input[type="file"] {
+            background: rgba(255,255,255,0.1);
             padding: 0.5rem;
+            border-radius: 12px;
+            color: #fff;
             cursor: pointer;
         }
 
-        .form-group input::placeholder {
-            color: var(--text-muted);
-        }
-
-        .form-group small {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-top: 4px;
-        }
-
-        .api-key-input {
-            border: 1px solid var(--warn-color) !important;
-        }
-
-        .button {
-            padding: 0.6rem 1.5rem;
+        input[type="file"]::file-selector-button {
             border: none;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            font-weight: 500;
+            background: var(--primary-gradient);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: transform 0.2s;
+            margin-right: 10px;
+        }
+
+        input[type="file"]::file-selector-button:hover {
+            transform: scale(1.05);
+        }
+
+        small {
+            color: rgba(255,255,255,0.5);
+            font-size: 0.8rem;
+            margin-left: 0.5rem;
+        }
+
+        /* Buttons */
+        .button {
+            border: none;
+            padding: 1rem;
+            border-radius: 16px;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             display: flex;
-            /* Untuk spinner */
             align-items: center;
             justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            text-decoration: none;
         }
 
         .btn-primary {
-            background-color: var(--primary-color);
-            color: var(--primary-text);
+            background: var(--primary-gradient);
+            color: white;
         }
 
-        .btn-primary:hover {
-            opacity: 0.9;
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(118, 75, 162, 0.5);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(1px);
         }
 
         .btn-secondary {
-            background-color: transparent;
-            color: var(--success-color);
-            border: 1px solid var(--success-color);
-            font-weight: 500;
+            background: transparent;
+            border: 2px solid #4ade80;
+            color: #4ade80;
         }
 
         .btn-secondary:hover {
-            background-color: var(--success-color);
-            color: var(--bg-color);
+            background: #4ade80;
+            color: #0f172a;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(74, 222, 128, 0.4);
         }
 
         .button:disabled {
-            background-color: var(--container-color);
-            color: var(--text-muted);
+            background: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.3);
             cursor: not-allowed;
-            opacity: 0.7;
-            border: 1px solid var(--border-color);
+            box-shadow: none;
         }
 
-        /* === ANIMASI SPINNER BARU === */
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .button .spinner {
-            display: none;
-            width: 1em;
-            height: 1em;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-top-color: var(--primary-text);
+        /* Spinner */
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
             border-radius: 50%;
             animation: spin 1s linear infinite;
-        }
-
-        /* Saat 'processing', tampilkan spinner & sembunyikan teks */
-        .button.processing {
-            opacity: 0.9;
-        }
-
-        .button.processing .spinner {
-            display: inline-block;
-        }
-
-        .button.processing .btn-text {
             display: none;
         }
+        .button.processing .spinner { display: block; }
+        .button.processing .btn-text { display: none; }
 
-        /* ============================ */
+        /* Log (Right Side) */
+        .log-container {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            border-left: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+        }
 
+        .log-container h2 {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
 
-        /* --- Styling Log --- */
         #log {
-            height: 100%;
-            background-color: var(--log-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 1rem;
-            flex-grow: 1;
+            flex: 1;
             overflow-y: auto;
-            font-family: "Courier New", Courier, monospace;
-            font-size: 0.85rem;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            scrollbar-width: thin;
         }
 
         .log-entry {
-            margin-bottom: 5px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            animation: fadeIn 0.3s ease-in;
+            border-left: 3px solid transparent;
         }
 
-        .log-success {
-            color: var(--success-color);
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(10px); }
+            to { opacity: 1; transform: translateX(0); }
         }
 
-        .log-error {
-            color: var(--error-color);
-        }
-
-        .log-info {
-            color: var(--text-color);
-            opacity: 0.8;
-        }
-
-        .log-warn {
-            color: var(--warn-color);
-        }
-
+        .log-info { border-left-color: #60a5fa; color: #bfdbfe; }
+        .log-success { border-left-color: #4ade80; color: #bbf7d0; background: rgba(74, 222, 128, 0.1); }
+        .log-warn { border-left-color: #fbbf24; color: #fde68a; }
+        .log-error { border-left-color: #f87171; color: #fecaca; background: rgba(248, 113, 113, 0.1); }
         .log-header {
-            color: var(--primary-color);
+            color: #c4b5fd;
             font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
             margin-top: 10px;
+            border-bottom: 1px dashed rgba(255,255,255,0.2);
             padding-bottom: 5px;
-            border-bottom: 1px dashed var(--border-color);
         }
 
-        /* --- Watermark --- */
+        /* Watermark */
         .watermark {
             position: fixed;
-            bottom: 10px;
-            right: 15px;
-            font-size: 12px;
-            color: var(--text-muted);
-            opacity: 0.5;
+            bottom: 15px;
+            right: 20px;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.3);
             pointer-events: none;
+            z-index: 20;
         }
 
-        /* --- Responsif (Untuk Layar HP) --- */
-        @media (max-width: 1000px) {
-            .app-body {
-                flex-direction: column;
-                /* Stack main dan log */
-            }
-
-            .main-content {
-                flex-basis: auto;
-                height: 50%;
-                /* 50% atas */
-            }
-
-            .form-grid-container {
-                grid-template-columns: 1fr;
-                /* 1 kolom form */
-            }
-
-            .log-container {
-                flex-basis: auto;
-                height: 50%;
-                /* 50% bawah */
-                border-left: none;
-                border-top: 1px solid var(--border-color);
-            }
-
-            .app-header h1 {
-                font-size: 1.1rem;
-            }
-
-            .header-link,
-            .watermark-header {
-                font-size: 0.8rem;
-            }
+        /* Responsive */
+        @media (max-width: 900px) {
+            .app-body { flex-direction: column; }
+            .log-container { height: 300px; border-left: none; border-top: 1px solid var(--glass-border); }
+            .app-container { height: 100%; border-radius: 0; width: 100%; }
         }
     </style>
 </head>
 
 <body>
 
+    <div class="bubbles">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
+
     <div class="app-container">
 
         <header class="app-header">
             <div class="header-left">
-                <button id="themeToggleBtn" title="Ganti Tema">
-                    <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                        stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="5"></circle>
-                        <line x1="12" y1="1" x2="12" y2="3"></line>
-                        <line x1="12" y1="21" x2="12" y2="23"></line>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                        <line x1="1" y1="12" x2="3" y2="12"></line>
-                        <line x1="21" y1="12" x2="23" y2="12"></line>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-                    </svg>
-                    <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                        stroke-linejoin="round">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                    </svg>
-                </button>
-                <h1>Orbit KMZ Processor</h1>
+                <h1>✨ Orbit KMZ Processor</h1>
             </div>
             <div class="header-right">
                 <span class="watermark-header">by FadliGr</span>
@@ -465,7 +449,7 @@
                 <div class="form-grid-container">
 
                     <div class="column">
-                        <h2>Pengaturan API Nama Jalan</h2>
+                        <h2>🚀 Pengaturan API Nama Jalan</h2>
                         <div class="form-group">
                             <label for="geocoderProvider">Pilih Penyedia Nama Jalan</label>
                             <select id="geocoderProvider">
@@ -477,16 +461,14 @@
                         </div>
                         <div class="form-group" id="gmaps-key-group" style="display: none;">
                             <label for="gmapsApiKey" style="color: var(--warn-color);">Google Maps API Key</label>
-                            <input type="password" id="gmapsApiKey" class="api-key-input"
-                                placeholder="Tempel API Key Google di sini">
+                            <input type="password" id="gmapsApiKey" placeholder="Tempel API Key Google di sini">
                         </div>
                         <div class="form-group" id="mapbox-key-group" style="display: none;">
                             <label for="mapboxToken" style="color: var(--warn-color);">Mapbox Access Token</label>
-                            <input type="password" id="mapboxToken" class="api-key-input"
-                                placeholder="Tempel Access Token Mapbox (pk.ey...)">
+                            <input type="password" id="mapboxToken" placeholder="Tempel Access Token Mapbox (pk.ey...)">
                         </div>
 
-                        <h2>Data Input Aset (POLE)</h2>
+                        <h2>⚡ Data Input Aset (POLE)</h2>
                         <div class="form-group">
                             <label for="poleProvider">Pole_Provider__New_</label>
                             <input type="text" id="poleProvider" value="LN">
@@ -498,7 +480,7 @@
                     </div>
 
                     <div class="column">
-                        <h2>Data Input HOME</h2>
+                        <h2>🏠 Data Input HOME</h2>
                         <div class="form-group">
                             <label for="clusterName">CLUSTER_NAME</label>
                             <input type="text" id="clusterName" value="BANTAN">
@@ -542,24 +524,25 @@
                     </div>
 
                     <div class="column">
-                        <h2>Proses File</h2>
+                        <h2>⚙️ Proses File</h2>
                         <div class="form-group">
                             <label for="kmzFile">1. Pilih File KMZ</label>
                             <input type="file" id="kmzFile" accept=".kmz">
                         </div>
                         <button id="processBtn" class="button btn-primary" disabled>
                             <span class="spinner"></span>
-                            <span class="btn-text">2. Proses File KMZ</span>
+                            <span class="btn-text">Mulai Proses ✨</span>
                         </button>
-                        <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">3.
-                            Download File KMZ Baru</a>
+                        <a id="downloadLink" class="button btn-secondary" style="display: none; text-align: center;">
+                            Download Hasil 📥
+                        </a>
                     </div>
 
                 </div>
             </main>
 
             <aside class="log-container">
-                <h2>Log Proses</h2>
+                <h2>🖥️ Log Terminal</h2>
                 <div id="log"></div>
             </aside>
 
@@ -579,26 +562,6 @@
         const mapboxKeyGroup = document.getElementById('mapbox-key-group');
         const gmapsApiKeyInput = document.getElementById('gmapsApiKey');
         const mapboxTokenInput = document.getElementById('mapboxToken');
-
-        const themeToggleBtn = document.getElementById('themeToggleBtn');
-        const rootHtml = document.documentElement;
-
-        // === FUNGSI & LOGIKA TEMA ===
-        function setTheme(theme) {
-            rootHtml.dataset.theme = theme;
-            localStorage.setItem('theme', theme);
-        }
-
-        themeToggleBtn.addEventListener('click', () => {
-            const currentTheme = rootHtml.dataset.theme;
-            const newTheme = (currentTheme === 'dark') ? 'light' : 'dark';
-            setTheme(newTheme);
-        });
-
-        const savedTheme = localStorage.getItem('theme') || 'dark'; // Default ke dark
-        setTheme(savedTheme);
-        // ===================================
-
 
         // === DATA FORM (INPUTS) ===
         const manualInputs = {
@@ -636,7 +599,7 @@
                 processBtn.disabled = false;
                 downloadLink.style.display = 'none';
                 logEl.innerHTML = ''; // Bersihkan log
-                log('info', `File dipilih: ${originalKmzFile.name}`);
+                log('info', `📁 File dipilih: ${originalKmzFile.name}`);
             } else {
                 processBtn.disabled = true;
             }
@@ -655,6 +618,29 @@
 
         function logHeader(message) {
             log('header', message);
+        }
+
+        function triggerConfetti() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
+
+            function randomInRange(min, max) {
+              return Math.random() * (max - min) + min;
+            }
+
+            var interval = setInterval(function() {
+              var timeLeft = animationEnd - Date.now();
+
+              if (timeLeft <= 0) {
+                return clearInterval(interval);
+              }
+
+              var particleCount = 50 * (timeLeft / duration);
+              // since particles fall down, start a bit higher than random
+              confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+              confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
         }
 
         // === FUNGSI HELPER (NAMA JALAN) ===
@@ -762,7 +748,7 @@
 
         // === FUNGSI UTAMA PROSES ===
         async function processKMZ() {
-            logHeader("Memulai Proses...");
+            logHeader("🚀 Memulai Proses...");
             processBtn.classList.add('processing'); // Tampilkan spinner
             processBtn.disabled = true;
             downloadLink.style.display = 'none';
@@ -1104,6 +1090,7 @@
 
                 // === TAMPILKAN LAPORAN RINGKASAN ===
                 log('success', "✨✨ (⌐■_■) Mantap! Proses Selesai. ✨✨");
+                triggerConfetti(); // 🎉🎉🎉
                 logHeader("Laporan Ringkasan Proses");
                 log('info', `Folder POLE: ${summary.pole} placemark diproses.`);
                 log('info', `Folder FDT  : ${summary.fdt} placemark diproses.`);
